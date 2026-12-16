@@ -3,7 +3,7 @@ using System.Text;
 using ModelContextProtocol.Server;
 
 [McpServerToolType]
-public sealed class CfTools(Cf cf, Resolver resolver, PackService packs)
+public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusService status)
 {
     static string Err(Exception e) => e is CfException ? "ERROR: " + e.Message : "ERROR: " + e.GetType().Name + ": " + J.Clean(e.Message, 200);
 
@@ -100,6 +100,14 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs)
             }
             return await resolver.ResolveAsync(ids, pack, allowBeta, note);
         }
+        catch (Exception e) { return Err(e); }
+        finally { cf.Done(); }
+    }
+
+    [McpServerTool(Name = "cf_status", ReadOnly = true), Description("Health check: is the API key present (yes/no only), is api.curseforge.com reachable, is the profiles folder found, and how many requests were used this hour. Use it first when anything fails. Never reveals the key.")]
+    public async Task<string> Status()
+    {
+        try { cf.BeginToolCall(); return (await status.ReportAsync()).Text; }
         catch (Exception e) { return Err(e); }
         finally { cf.Done(); }
     }

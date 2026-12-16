@@ -196,3 +196,51 @@ public class StorageAndSetupTests : IDisposable
 
 [CollectionDefinition("env", DisableParallelization = true)]
 public class EnvCollection { }
+
+[Collection("env")]
+public class StatusTests : IDisposable
+{
+    readonly string tmp = Path.Combine(Path.GetTempPath(), "faewood-status-" + Guid.NewGuid().ToString("N"));
+    public StatusTests()
+    {
+        Directory.CreateDirectory(tmp);
+        Environment.SetEnvironmentVariable("FAEWOOD_CF_CACHE_DIR", Path.Combine(tmp, "state", "cache"));
+        Environment.SetEnvironmentVariable("FAEWOOD_INSTANCE_DIR", null);
+        Environment.SetEnvironmentVariable("FAEWOOD_INSTANCES_ROOT", tmp);
+    }
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", null);
+        try { Directory.Delete(tmp, true); } catch { }
+    }
+
+    [Fact]
+    public async Task Status_never_prints_the_key_and_reports_presence()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "SECRET-KEY-VALUE-123");
+        var r = await new StatusService(new Cf("SECRET-KEY-VALUE-123", new Cache())).ReportAsync(ping: false);
+        Assert.DoesNotContain("SECRET-KEY-VALUE-123", r.Text);
+        Assert.Contains("API key: present", r.Text);
+    }
+
+    [Fact]
+    public async Task Status_flags_missing_key_and_missing_profiles()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", null);
+        Environment.SetEnvironmentVariable("CurseForge_API_Key", null);
+        var r = await new StatusService(new Cf(null, new Cache())).ReportAsync(ping: false);
+        Assert.False(r.Ok);
+        Assert.Contains("API key: MISSING", r.Text);
+        Assert.Contains("0 profile(s)", r.Text);
+    }
+
+    [Fact]
+    public async Task Status_ok_when_key_and_profile_exist()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "k");
+        var p = Path.Combine(tmp, "Pack One"); Directory.CreateDirectory(p); File.WriteAllText(Path.Combine(p, "minecraftinstance.json"), "{}");
+        var r = await new StatusService(new Cf("k", new Cache())).ReportAsync(ping: false);
+        Assert.True(r.Ok);
+        Assert.Contains("Pack One", r.Text);
+    }
+}

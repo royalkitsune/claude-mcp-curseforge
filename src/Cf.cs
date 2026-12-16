@@ -75,6 +75,19 @@ public sealed class Cf
         http.DefaultRequestHeaders.UserAgent.ParseAdd("FaeWoodCfMcp/1.0");
     }
 
+    public bool HasKey => key != null;
+    public int MaxPerHourLimit => MaxPerHour;
+
+    // One cheap call (GET /v1/games/432) to tell "key rejected" from "network down" from "fine".
+    public async Task<(bool Ok, string Text)> PingAsync()
+    {
+        if (key == null) return (false, "skipped (no API key)");
+        try { await SendAsync(HttpMethod.Get, "/v1/games/432", null); return (true, "reachable, key accepted"); }
+        catch (CfException e) when (e.Message.Contains("HTTP 403") || e.Message.Contains("HTTP 401")) { return (false, "reachable, but the key was REJECTED (HTTP 401/403). Check the key at console.curseforge.com"); }
+        catch (CfException e) when (e.Message.StartsWith("Network error")) { return (false, "NOT reachable (network or Docker networking problem)"); }
+        catch (CfException e) { return (false, J.Clean(e.Message, 300)); }
+    }
+
     public void BeginToolCall() { callCount.Value = 0; cache.BeginScope(); }
     public void Done() => cache.Flush();
     public int RequestsThisHour() => Stamps().Count;

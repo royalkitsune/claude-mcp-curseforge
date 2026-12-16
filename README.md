@@ -2,7 +2,7 @@
 
 Small read-only MCP server for the FaeWood Hollow pack (Minecraft 1.21.1, NeoForge). Finds mods on CurseForge, resolves Required dependencies, checks the pack for missing or conflicting mods. Never downloads or installs anything.
 
-Tools: `cf_find`, `cf_file`, `cf_resolve`, `cf_pack` (check | updates | list), `cf_setup`.
+Tools: `cf_find`, `cf_file`, `cf_resolve`, `cf_pack` (check | updates | list), `cf_status` (health check), `cf_setup`.
 
 ## Build (Windows PC, .NET 10 SDK)
 
@@ -69,3 +69,7 @@ Needs Docker Desktop (Linux containers). The image is built by CI and published 
     docker run -i --rm -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
 
 The container gets the profiles folder read-only, a small state volume (request counter, jar hashes) and the key, and nothing else from your PC. If the image is private, run `docker login ghcr.io` once with a token that has `read:packages`.
+
+## For agents and troubleshooting
+
+The full setup checklist, the literal `claude mcp add` command, tool list, troubleshooting table and the explanation of `CurseForge_Api_VersionCheck` are in [`plugin/skills/setup/SKILL.md`](plugin/skills/setup/SKILL.md). Installed through the plugin, it loads as the `curseforge:setup` skill. Key points: the server only loads in sessions started after the plugin is enabled and Docker is running, it needs the user's own PC (not a cloud session), and `cf_status` (or `--selftest` in a terminal) says which part is broken: key, network or profiles path.
