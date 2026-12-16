@@ -1,6 +1,8 @@
-# FaeWoodCfMcp
+# claude-mcp-curseforge
 
-Small read-only MCP server for the FaeWood Hollow pack (Minecraft 1.21.1, NeoForge). Finds mods on CurseForge, resolves Required dependencies, checks the pack for missing or conflicting mods. Never downloads or installs anything.
+Small read-only MCP server for CurseForge Minecraft modpacks. It works with any CurseForge app profile (any Minecraft version, any loader). It finds mods on CurseForge, resolves Required dependencies, and checks a profile for missing, outdated or conflicting mods. It never downloads or installs anything.
+
+You bring your own CurseForge API key. Some identifiers still carry the name of the pack it was first built for (`FaeWoodCfMcp`, `FAEWOOD_*` environment variables); they work for any pack.
 
 Tools: `cf_find`, `cf_file`, `cf_resolve`, `cf_pack` (check | updates | list), `cf_status` (health check), `cf_setup`.
 
@@ -17,7 +19,7 @@ Result: `dist\FaeWoodCfMcp.exe`.
 |---|---|
 | CURSEFORGE_API_KEY | Required for CurseForge lookups. Your CurseForge API key. If missing, the server still starts and every lookup tool replies with how to fix it (nothing is sent to CurseForge). Set once with `setx CURSEFORGE_API_KEY "<key>"`. |
 | FAEWOOD_INSTANCES_ROOT | Optional. Folder holding all your CurseForge profiles. Default `%USERPROFILE%\curseforge\minecraft\Instances`. Every subfolder with a `minecraftinstance.json` is a profile. |
-| FAEWOOD_INSTANCE_DIR | Optional. The default profile when none is named, e.g. `...\Instances\FaeWood Hollow`. |
+| FAEWOOD_INSTANCE_DIR | Optional. The default profile when none is named, e.g. `...\Instances\My Pack`. |
 | CurseForge_Api_VersionCheck | Optional boolean, default OFF (`true`, `1`, `yes`, `on` enable it). When on, the first request of each run probes API versions v1 to v3 (3 extra requests). If the live set differs from the one the rules were reviewed against, that request is interrupted with a notice telling Claude to re-read the CurseForge terms and tell you what changed. |
 | FAEWOOD_CF_KNOWN_API_VERSIONS | Optional. Versions you have reviewed, e.g. `v1,v2`. Silences the notice after review (also update `Terms.cs`). |
 | FAEWOOD_ALLOW_SYSTEM_PROXY | Optional. `1` lets the server use the system proxy (corporate networks only). |
@@ -33,16 +35,16 @@ First run: the server checks the default CurseForge locations. If it finds no pr
 
 ## Register
 
-Claude Code: `claude mcp add faewood-cf -- C:\path\to\dist\FaeWoodCfMcp.exe`
+Claude Code: `claude mcp add curseforge -- C:\path\to\dist\FaeWoodCfMcp.exe`
 Claude Desktop (`claude_desktop_config.json`):
 
-    { "mcpServers": { "faewood-cf": { "command": "C:\\path\\to\\dist\\FaeWoodCfMcp.exe" } } }
+    { "mcpServers": { "curseforge": { "command": "C:\\path\\to\\dist\\FaeWoodCfMcp.exe" } } }
 
 ## Safety
 
 Only host contacted: api.curseforge.com over HTTPS. Reads only `*.jar`, `minecraftinstance.json`, `manifest.json` (or an export zip's manifest) inside the folder you point it at. Only writes: `%LOCALAPPDATA%\FaeWoodCfMcp\cache\cache.json` (our own request counter and locally computed jar hashes, never API data) and `config.json` beside it (profiles folder, written by `cf_setup`). The key is never logged or returned. Request counts are kept in the cache so the hourly cap holds across restarts.
 
-## Test status (built and tested in a Linux cloud sandbox, not yet on the Windows PC)
+## Test status (built and tested in a Linux cloud sandbox)
 
 Verified: multi-profile discovery on a fake NeoForge profile plus a Fabric one; stdio handshake, cf_file, cf_resolve (modId input), cf_pack check and updates against a fake instance, fingerprint API call, Murmur2 hash matches an independent reference implementation on 7 inputs, request caps.
 Not verified: search (cf_find and slug input) returned HTTP 403 from the sandbox for this key, so slug/URL lookups are untested. Real-jar fingerprint match needs a real jar: run `FaeWoodCfMcp.exe --hash <jar>` and compare with `fingerprint` in cf_file output, or just run cf_pack on the real profile (identified jars confirm the hash). Distribution-disabled and Incompatible paths are untested on live data.
@@ -60,11 +62,11 @@ Read 2026-12-16 from the 3rd Party API Terms (page last modified 2024-08-14). Th
 
 ## Tests
 
-`dotnet test tests` runs 24 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
+`dotnet test tests` runs 27 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
 
 ## Run in Docker (easiest)
 
-Needs Docker Desktop (Linux containers). The image is built by CI and published to `ghcr.io/royalkitsune/claude-mcp-curseforge`. The `curseforge` plugin in faewood-marketplace runs it for you and asks for your profiles folder and API key once:
+Needs Docker Desktop (Linux containers). The image is built by CI and published to `ghcr.io/royalkitsune/claude-mcp-curseforge`. The `curseforge` plugin (from a Claude Code plugin marketplace that lists it) runs it for you and asks for your profiles folder and API key once:
 
     docker run -i --rm -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
 
