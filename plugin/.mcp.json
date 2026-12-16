@@ -8,7 +8,7 @@
         "-e", "CurseForge_Api_VersionCheck",
         "-v", "${user_config.profiles_path}:/profiles:ro",
         "-v", "faewood-cf-state:/state",
-        "ghcr.io/royalkitsune/claude-mcp-curseforge:latest"
+        "ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.1"
       ],
       "env": {
         "CURSEFORGE_API_KEY": "${user_config.api_key}"

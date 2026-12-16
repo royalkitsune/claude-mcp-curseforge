@@ -300,3 +300,25 @@ public class FindIndexTests
         Assert.Equal(100, FileInfoX.LatestIndexed(mod)!.Value.GetProperty("fileId").GetInt32());
     }
 }
+
+public class ReleaseConsistencyTests
+{
+    static string Root()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d != null && !File.Exists(Path.Combine(d.FullName, "plugin", ".claude-plugin", "plugin.json"))) d = d.Parent;
+        return d?.FullName ?? throw new InvalidOperationException("repo root not found");
+    }
+
+    // The plugin pins its image tag to its own version, and cf_status reports the same version.
+    [Fact]
+    public void Plugin_version_image_tag_and_status_version_agree()
+    {
+        var root = Root();
+        var ver = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "plugin", ".claude-plugin", "plugin.json"))).RootElement.GetProperty("version").GetString();
+        var mcp = File.ReadAllText(Path.Combine(root, "plugin", ".mcp.json"));
+        Assert.Contains($"ghcr.io/royalkitsune/claude-mcp-curseforge:{ver}\"", mcp);
+        Assert.DoesNotContain(":latest", mcp);
+        Assert.Equal(ver, StatusService.Version);
+    }
+}

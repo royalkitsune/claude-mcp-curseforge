@@ -1,7 +1,7 @@
 {
   "name": "curseforge",
   "description": "Unofficial read-only CurseForge MCP server run in Docker: find mod files, resolve dependencies, check profiles. Needs Docker Desktop and your own CurseForge API key.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": { "name": "royalkitsune" },
   "repository": "https://github.com/royalkitsune/claude-mcp-curseforge",
   "userConfig": {
