@@ -83,3 +83,18 @@ Leftovers only appear when a client is killed hard or crashes. To clean up (the 
     docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | xargs docker rm -f
 
 PowerShell: `docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | ForEach-Object { docker rm -f $_ }`. Containers started from an older plugin version without `--init` or `--rm` can linger, so after updating to 0.3.0 remove them once.
+
+## After a computer restart (or Docker restart)
+
+Nothing needs to be revived. Containers are throwaway (`--rm`), so after a restart there is no old container to reuse, and the plugin starts a fresh one itself whenever a new session begins. What survives a restart: the plugin and its settings (profiles_path, api_key), the pulled image, and the `faewood-cf-state` volume. What does not: running containers, and any session that was open before the restart.
+
+Pickup checklist for an agent in a NEW session:
+
+1. If `cf_status` is not in the tool list, the server did not start. The usual cause is that Docker Desktop is not running yet after boot. Ask the user to open Docker Desktop, wait until it says it is running (`docker info` succeeds), then start another new session. Do not retry inside the old session; servers are only loaded at session start.
+2. If `cf_status` exists, call it. `Status: OK` means everything is back, carry on.
+3. `API key: MISSING` or key shape `NO` or HTTP 403: see the troubleshooting table. A key set in Windows is only picked up after Claude is fully quit (including the tray icon) or the user signs out and back in; a restart does both.
+4. `Profiles folder ... NOT FOUND` or 0 profiles: the profiles_path setting is wrong, or a drive or sync folder is not mounted yet. Ask the user to open that folder once, then start a new session.
+5. First pull after a restart fails with "unauthorized" or cannot reach ghcr.io: the image is private or the machine is offline; see the ghcr section. Agents never handle the login token.
+
+If the server must be wired by hand instead of through the plugin, the same applies: the `claude mcp add` entry stays registered across restarts, and Docker starts a fresh container on the next session.
+
