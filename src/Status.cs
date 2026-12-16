@@ -13,16 +13,13 @@ public sealed class StatusService(Cf cf)
         sb.AppendLine($"claude-mcp-curseforge {Version} | running {(container ? "inside a Docker container" : "directly on this computer")}");
 
         var keyEnv = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY") ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
-        var hasKey = !string.IsNullOrWhiteSpace(keyEnv);
+        var hasKey = cf.HasKey;
         var markerMissing = false;
         sb.AppendLine($"API key: {(hasKey ? "present" : "MISSING")}");
-        if (hasKey)
+        if (cf.KeyShape is { } ks)
         {
-            // Only the fixed format marker and the length are reported, never any of the secret part.
-            var k = keyEnv!.Trim();
-            var marker = k.StartsWith("$2a$10$", StringComparison.Ordinal);
-            sb.AppendLine($"API key shape: length {k.Length}, starts with the standard \"$2a$10$\" marker: {(marker ? "yes" : "NO")}");
-            markerMissing = !marker;
+            markerMissing = !ks.Marker;
+            sb.AppendLine($"API key shape: length {ks.Length}, starts with the standard \"$2a$10$\" marker: {(ks.Marker ? "yes" : "NO")}");
         }
         if (!hasKey) problems.Add(Cf.MissingKeyHelp());
 

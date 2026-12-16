@@ -1,4 +1,5 @@
 ---
+name: setup
 description: Set up, check or troubleshoot the CurseForge MCP server (cf_find, cf_file, cf_resolve, cf_pack, cf_status, cf_setup). Use when the user wants to install it, when cf_* tools are missing or fail, or when asked what it can do.
 ---
 
@@ -54,7 +55,7 @@ Claude Desktop (`claude_desktop_config.json`):
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it and wait until `docker info` works. |
 | `unauthorized` or `denied` on pull | Image still private. See checklist step 2. |
 | `API key shape: ... marker: NO` or HTTP 403 with a key present | The key was probably mangled by `$` expansion (double quotes in PowerShell). User re-enters it with single quotes or the Environment Variables dialog, restarts Claude, starts a new session. Agents never ask for or read the key. |
-| `API key: MISSING` (the message says which source was checked) | The key is not visible to the process Claude launched. User sets it in the plugin settings or with `setx`. A key set in Windows after Claude started is not passed through until Claude is fully quit (including the tray icon) or the user signs out and back in. Then start a new session, starts a new session. |
+| `API key: MISSING` (the message says which source was checked) | The key is not visible to the process Claude launched. User sets it in the plugin settings or with `setx`. A key set in Windows after Claude started is not passed through until Claude is fully quit (including the tray icon) or the user signs out and back in. Then start a new session. |
 | `key was REJECTED` (HTTP 401/403) | Wrong or revoked key. User checks it at console.curseforge.com. |
 | `NOT reachable` | No internet from the container. Check Docker Desktop networking and any VPN or firewall. |
 | `0 profile(s)` under `/profiles` | `profiles_path` is wrong, or the folder has no profile subfolders. User fixes the setting and starts a new session. |

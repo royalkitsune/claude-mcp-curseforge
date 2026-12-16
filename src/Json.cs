@@ -56,7 +56,7 @@ static class FileInfoX
         t ??= Target.Default;
         return mod.A("latestFilesIndexes")
             .Where(x => x.S("gameVersion") == t.Version && x.I("modLoader") == t.LoaderType)
-            .OrderByDescending(x => x.I("fileId")).Cast<JsonElement?>().FirstOrDefault();
+            .OrderBy(x => x.I("releaseType")).ThenByDescending(x => x.I("fileId")).Cast<JsonElement?>().FirstOrDefault(); // Release over Beta over Alpha, like cf_file
     }
     public static string Env(JsonElement f)
     {

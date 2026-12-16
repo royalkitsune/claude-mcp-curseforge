@@ -10,7 +10,10 @@ if (args.Length == 2 && args[0] == "--hash") // offline self-check: print the Cu
 if (args.Length == 1 && args[0] == "--selftest") // health check without an MCP client; exit code 0 = OK
 {
     var k = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY") ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
-    var r = await new StatusService(new Cf(string.IsNullOrWhiteSpace(k) ? null : k.Trim(), new Cache())).ReportAsync();
+    var cfs = new Cf(string.IsNullOrWhiteSpace(k) ? null : k.Trim(), new Cache());
+    cfs.BeginToolCall();
+    var r = await new StatusService(cfs).ReportAsync();
+    cfs.Done();
     Console.WriteLine(r.Text);
     return r.Ok ? 0 : 1;
 }

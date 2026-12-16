@@ -62,7 +62,7 @@ Read 2026-12-16 from the 3rd Party API Terms (page last modified 2024-08-14). Th
 
 ## Tests
 
-`dotnet test tests` runs 30 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
+`dotnet test tests` runs 31 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
 
 ## Run in Docker (easiest)
 

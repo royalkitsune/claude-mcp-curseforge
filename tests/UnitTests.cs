@@ -288,4 +288,15 @@ public class FindIndexTests
         Assert.Contains("fully quit", h);
         Assert.Contains("never ask", h.ToLowerInvariant());
     }
+
+    [Fact]
+    public void Latest_indexed_prefers_release_over_newer_alpha()
+    {
+        var mod = System.Text.Json.JsonDocument.Parse("""
+        {"latestFilesIndexes":[
+           {"gameVersion":"1.21.1","fileId":100,"filename":"rel.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":200,"filename":"alpha.jar","releaseType":3,"modLoader":6}]}
+        """).RootElement;
+        Assert.Equal(100, FileInfoX.LatestIndexed(mod)!.Value.GetProperty("fileId").GetInt32());
+    }
 }

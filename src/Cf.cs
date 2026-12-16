@@ -57,6 +57,7 @@ public sealed class Cf
             "(3) then retry the original request, which will now run. To silence this after the user has reviewed, set FAEWOOD_CF_KNOWN_API_VERSIONS to the live versions (for example \"v1,v2\") and update Terms.cs.");
     }
 
+    static readonly AsyncLocal<bool> pinging = new(); // a diagnostic ping never trips the shared circuit breaker
     static DateTime blockedUntil = DateTime.MinValue; // circuit breaker after 429/403
 
     public readonly int MaxPerHour = EnvInt("FAEWOOD_CF_MAX_PER_HOUR", 250);
@@ -76,6 +77,8 @@ public sealed class Cf
     }
 
     public bool HasKey => key != null;
+    // Only length and the fixed format marker, never any of the secret part.
+    public (int Length, bool Marker)? KeyShape => key == null ? null : (key.Length, key.StartsWith("$2a$10$", StringComparison.Ordinal));
     public int MaxPerHourLimit => MaxPerHour;
 
     // One cheap call (GET /v1/games/432) to tell "key rejected" from "network down" from "fine".
@@ -91,13 +94,13 @@ public sealed class Cf
     public async Task<(bool Ok, string Text)> PingAsync()
     {
         if (key == null) return (false, "skipped (no API key)");
-        var before = blockedUntil; // a diagnostic ping must not pause the real lookups that follow
+        pinging.Value = true;
         try { await SendAsync(HttpMethod.Get, "/v1/games/432", null); return (true, "reachable, key accepted"); }
         catch (CfException e) when (e.Message.Contains("HTTP 403") || e.Message.Contains("HTTP 401")) { return (false, "reachable, but the key was REJECTED (HTTP 401/403). Check the key at console.curseforge.com"); }
         catch (CfException e) when (e.Message.StartsWith("Network error")) { return (false, "NOT reachable (network or Docker networking problem)"); }
         catch (CfException e) { return (false, J.Clean(e.Message, 300)); }
         catch (Exception e) { return (false, "check failed: " + J.Clean(e.Message, 200)); }
-        finally { if (blockedUntil > before && before <= DateTime.UtcNow) blockedUntil = before; }
+        finally { pinging.Value = false; }
     }
 
     public void BeginToolCall() { callCount.Value = 0; cache.BeginScope(); }
@@ -163,7 +166,7 @@ public sealed class Cf
                         await Task.Delay((int)Math.Min(ra, 10000));
                         continue;
                     }
-                    if (code == 429 || code == 403) blockedUntil = DateTime.UtcNow.AddMinutes(code == 429 ? 10 : 2);
+                    if ((code == 429 || code == 403) && !pinging.Value) blockedUntil = DateTime.UtcNow.AddMinutes(code == 429 ? 10 : 2);
                     if (!r.IsSuccessStatusCode)
                         throw new CfException($"CurseForge API HTTP {code} for {m.Method} {path}" + (code is 401 or 403 ? " (check the API key)" : ""));
                     return await r.Content.ReadAsStringAsync();
