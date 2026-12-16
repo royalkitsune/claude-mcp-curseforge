@@ -38,11 +38,11 @@ The `${user_config...}` placeholders only resolve through the plugin. By hand, w
 
 Claude Code:
 
-    claude mcp add --scope user curseforge -- docker run -i --rm -e CURSEFORGE_API_KEY -e CurseForge_Api_VersionCheck -v "C:\Users\<user>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
+    claude mcp add --scope user curseforge -- docker run -i --rm --init -e CURSEFORGE_API_KEY -e CurseForge_Api_VersionCheck -v "C:\Users\<user>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
 
 Claude Desktop (`claude_desktop_config.json`):
 
-    {"mcpServers":{"curseforge":{"command":"docker","args":["run","-i","--rm","-e","CURSEFORGE_API_KEY","-v","C:\\Users\\<user>\\curseforge\\minecraft\\Instances:/profiles:ro","-v","faewood-cf-state:/state","ghcr.io/royalkitsune/claude-mcp-curseforge:latest"]}}}
+    {"mcpServers":{"curseforge":{"command":"docker","args":["run","-i","--rm","--init","-e","CURSEFORGE_API_KEY","-v","C:\\Users\\<user>\\curseforge\\minecraft\\Instances:/profiles:ro","-v","faewood-cf-state:/state","ghcr.io/royalkitsune/claude-mcp-curseforge:latest"]}}}
 
 `-e CURSEFORGE_API_KEY` passes the value from the user's environment without it appearing in the command. Restart the client after changing the config.
 
@@ -72,3 +72,14 @@ A true/false environment variable on the user's PC, off when unset. It needs no 
 - Searches are 1.21.1 NeoForge only. `cf_pack` and `cf_resolve` use each profile's own version and loader.
 - Mods whose authors turned off third-party downloads show info but no file. The server says "probably distribution locked" and never works around it. The user downloads those by hand from the mod page.
 - Nothing is cached from CurseForge between calls (CurseForge's terms forbid it), so repeat questions use API requests.
+
+## Containers piling up
+
+Every Claude session starts its own copy of the server (stdio MCP: one client, one server process, talking over stdin and stdout). So several containers running at once is normal, one per open session or window. The run command uses `--rm --init`: when the client closes stdin the server exits (checked: exit code 0 in about 0.1 s) and Docker removes the container. Reusing or "waking" one container across sessions does not fit stdio, because only the process that started it holds its stdin and stdout; a second client cannot attach to it.
+
+Leftovers only appear when a client is killed hard or crashes. To clean up (the user runs these, agents should only suggest them):
+
+    docker ps --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest
+    docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | xargs docker rm -f
+
+PowerShell: `docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | ForEach-Object { docker rm -f $_ }`. Containers started from an older plugin version without `--init` or `--rm` can linger, so after updating to 0.3.0 remove them once.
