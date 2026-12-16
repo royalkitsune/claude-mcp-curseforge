@@ -59,6 +59,12 @@ public sealed class PackService(Cf cf, Cache cache)
 
     public string Setup(string? instancesRoot)
     {
+        if (Environment.GetEnvironmentVariable("FAEWOOD_IN_CONTAINER") == "1")
+        {
+            var l = ListProfiles();
+            return (l.Count > 0 ? $"Running in Docker. Profiles folder is mounted at {InstancesRoot} (read-only); {l.Count} profile(s): {string.Join(", ", l.Select(x => x.Name))}. " : $"Running in Docker, but no CurseForge profiles were found in {InstancesRoot}. ")
+                 + "The profiles folder cannot be changed from inside the container. To change it, tell the user to update the plugin's 'Profiles folder' option (or the -v mount in the docker run command), then restart Claude.";
+        }
         if (string.IsNullOrWhiteSpace(instancesRoot))
         {
             var l = ListProfiles();

@@ -1,7 +1,15 @@
 {
   "mcpServers": {
     "curseforge": {
-      "command": "${user_config.exe_path}",
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-e", "CURSEFORGE_API_KEY",
+        "-e", "CurseForge_Api_VersionCheck",
+        "-v", "${user_config.profiles_path}:/profiles:ro",
+        "-v", "faewood-cf-state:/state",
+        "ghcr.io/royalkitsune/claude-mcp-curseforge:latest"
+      ],
       "env": {
         "CURSEFORGE_API_KEY": "${user_config.api_key}"
       }

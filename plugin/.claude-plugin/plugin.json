@@ -1,14 +1,14 @@
 {
   "name": "curseforge",
-  "description": "Unofficial read-only CurseForge MCP server: find mod files, resolve dependencies, check profiles. Needs the FaeWoodCfMcp.exe build and your own CurseForge API key.",
-  "version": "0.1.0",
+  "description": "Unofficial read-only CurseForge MCP server run in Docker: find mod files, resolve dependencies, check profiles. Needs Docker Desktop and your own CurseForge API key.",
+  "version": "0.2.0",
   "author": { "name": "royalkitsune" },
   "repository": "https://github.com/royalkitsune/claude-mcp-curseforge",
   "userConfig": {
-    "exe_path": {
-      "type": "file",
-      "title": "Path to FaeWoodCfMcp.exe",
-      "description": "Full path to the built FaeWoodCfMcp.exe (download it from this repo's CI artifacts or releases)",
+    "profiles_path": {
+      "type": "directory",
+      "title": "CurseForge profiles folder",
+      "description": "Folder that holds your CurseForge profiles, usually C:\\Users\\<you>\\curseforge\\minecraft\\Instances. Mounted read-only into the container.",
       "required": true
     },
     "api_key": {
