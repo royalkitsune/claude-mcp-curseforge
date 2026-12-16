@@ -10,10 +10,11 @@ public sealed class StatusService(Cf cf)
         var problems = new List<string>();
         var sb = new StringBuilder();
         var container = Environment.GetEnvironmentVariable("FAEWOOD_IN_CONTAINER") == "1";
-        sb.AppendLine($"FaeWoodCfMcp {Version} | running {(container ? "inside a Docker container" : "directly on this computer")}");
+        sb.AppendLine($"claude-mcp-curseforge {Version} | running {(container ? "inside a Docker container" : "directly on this computer")}");
 
         var keyEnv = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY") ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
         var hasKey = !string.IsNullOrWhiteSpace(keyEnv);
+        var markerMissing = false;
         sb.AppendLine($"API key: {(hasKey ? "present" : "MISSING")}");
         if (hasKey)
         {
@@ -21,7 +22,7 @@ public sealed class StatusService(Cf cf)
             var k = keyEnv!.Trim();
             var marker = k.StartsWith("$2a$10$", StringComparison.Ordinal);
             sb.AppendLine($"API key shape: length {k.Length}, starts with the standard \"$2a$10$\" marker: {(marker ? "yes" : "NO")}");
-            if (!marker) problems.Add("the key does not start with the standard \"$2a$10$\" marker. CurseForge keys contain \"$\" characters, and PowerShell with double quotes (for example setx KEY \"$2a$10$...\") silently strips parts of it, which gives HTTP 403. The user should re-enter it using single quotes or the Windows Environment Variables dialog, then start a new session");
+            markerMissing = !marker;
         }
         if (!hasKey) problems.Add("API key missing: the user must set CURSEFORGE_API_KEY (plugin setting or user environment variable) and start a new session");
 
@@ -30,6 +31,7 @@ public sealed class StatusService(Cf cf)
             var (ok, text) = await cf.PingAsync();
             sb.AppendLine($"CurseForge API: {text}");
             if (!ok && hasKey) problems.Add("CurseForge API check failed");
+            if (!ok && hasKey && markerMissing) problems.Add("the key does not start with the usual \"$2a$10$\" marker. CurseForge keys contain \"$\" characters, and PowerShell with double quotes (for example setx KEY \"$2a$10$...\") silently strips parts of it, which gives HTTP 403. The user should re-enter it using single quotes or the Windows Environment Variables dialog, then start a new session");
         }
         else sb.AppendLine("CurseForge API: not checked");
 

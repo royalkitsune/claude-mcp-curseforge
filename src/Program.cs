@@ -10,14 +10,14 @@ if (args.Length == 2 && args[0] == "--hash") // offline self-check: print the Cu
 if (args.Length == 1 && args[0] == "--selftest") // health check without an MCP client; exit code 0 = OK
 {
     var k = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY") ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
-    var r = await new StatusService(new Cf(string.IsNullOrWhiteSpace(k) ? null : k, new Cache())).ReportAsync();
+    var r = await new StatusService(new Cf(string.IsNullOrWhiteSpace(k) ? null : k.Trim(), new Cache())).ReportAsync();
     Console.WriteLine(r.Text);
     return r.Ok ? 0 : 1;
 }
 // Read-only FaeWood Hollow CurseForge MCP server (stdio). Only host contacted: api.curseforge.com.
 var key = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY")
           ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
-if (string.IsNullOrWhiteSpace(key)) key = null; // start anyway; tools explain how to fix it
+key = string.IsNullOrWhiteSpace(key) ? null : key.Trim(); // start anyway; tools explain how to fix it
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();

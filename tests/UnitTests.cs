@@ -218,10 +218,8 @@ public class StatusTests : IDisposable
         Assert.Contains("marker: yes", text);
         Assert.DoesNotContain("ABCDEFGHIJ", text);
         Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "2a10" + "ABCDEFGHIJKLMNOP");
-        var (bad, ok) = await new StatusService(new Cf(Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY"), new Cache())).ReportAsync(ping: false);
-        Assert.False(ok);
+        var (bad, _) = await new StatusService(new Cf(Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY"), new Cache())).ReportAsync(ping: false);
         Assert.Contains("marker: NO", bad);
-        Assert.Contains("single quotes", bad);
         Assert.DoesNotContain("ABCDEFGHIJ", bad);
     }
 
