@@ -2,7 +2,7 @@ name: Docker image
 on:
   push:
     branches: [main]
-    paths: ["src/**", "Dockerfile", ".dockerignore", ".github/workflows/docker.yml"]
+    paths: ["src/**", "Dockerfile", ".dockerignore", ".github/workflows/docker.yml", "plugin/.claude-plugin/plugin.json"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,11 +31,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push latest and commit tag
+      - name: Read the plugin version (the image tag the plugin pins)
+        id: ver
+        run: echo "v=$(jq -r .version plugin/.claude-plugin/plugin.json)" >> "$GITHUB_OUTPUT"
+      - name: Push version tag, latest and commit tag
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: |
+            ${{ env.IMAGE }}:${{ steps.ver.outputs.v }}
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}

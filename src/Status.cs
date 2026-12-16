@@ -3,7 +3,7 @@ using System.Text;
 // Health check for agents: tells "no key" from "bad path" from "network down". Never prints the key.
 public sealed class StatusService(Cf cf)
 {
-    public const string Version = "0.3.0";
+    public const string Version = "0.3.1";
 
     public async Task<(string Text, bool Ok)> ReportAsync(bool ping = true)
     {
