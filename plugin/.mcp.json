@@ -3,7 +3,7 @@
     "curseforge": {
       "command": "docker",
       "args": [
-        "run", "-i", "--rm", "--init",
+        "run", "-i", "--rm", "--init", "--label", "app=claude-mcp-curseforge",
         "-e", "CURSEFORGE_API_KEY",
         "-e", "CurseForge_Api_VersionCheck",
         "-v", "${user_config.profiles_path}:/profiles:ro",

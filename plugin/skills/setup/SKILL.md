@@ -38,11 +38,11 @@ The `${user_config...}` placeholders only resolve through the plugin. By hand, w
 
 Claude Code:
 
-    claude mcp add --scope user curseforge -- docker run -i --rm --init -e CURSEFORGE_API_KEY -e CurseForge_Api_VersionCheck -v "C:\Users\<user>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
+    claude mcp add --scope user curseforge -- docker run -i --rm --init --label app=claude-mcp-curseforge -e CURSEFORGE_API_KEY -e CurseForge_Api_VersionCheck -v "C:\Users\<user>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:latest
 
 Claude Desktop (`claude_desktop_config.json`):
 
-    {"mcpServers":{"curseforge":{"command":"docker","args":["run","-i","--rm","--init","-e","CURSEFORGE_API_KEY","-v","C:\\Users\\<user>\\curseforge\\minecraft\\Instances:/profiles:ro","-v","faewood-cf-state:/state","ghcr.io/royalkitsune/claude-mcp-curseforge:latest"]}}}
+    {"mcpServers":{"curseforge":{"command":"docker","args":["run","-i","--rm","--init","--label","app=claude-mcp-curseforge","-e","CURSEFORGE_API_KEY","-v","C:\\Users\\<user>\\curseforge\\minecraft\\Instances:/profiles:ro","-v","faewood-cf-state:/state","ghcr.io/royalkitsune/claude-mcp-curseforge:latest"]}}}
 
 `-e CURSEFORGE_API_KEY` passes the value from the user's environment without it appearing in the command. Restart the client after changing the config.
 
@@ -79,10 +79,12 @@ Every Claude session starts its own copy of the server (stdio MCP: one client, o
 
 Leftovers only appear when a client is killed hard or crashes. To clean up (the user runs these, agents should only suggest them):
 
-    docker ps --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest
-    docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | xargs docker rm -f
+    docker ps --filter label=app=claude-mcp-curseforge
+    docker ps -aq --filter label=app=claude-mcp-curseforge | xargs docker rm -f
 
-PowerShell: `docker ps -aq --filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest | ForEach-Object { docker rm -f $_ }`. Containers started from an older plugin version without `--init` or `--rm` can linger, so after updating to 0.3.0 remove them once.
+PowerShell: `docker ps -aq --filter label=app=claude-mcp-curseforge | ForEach-Object { docker rm -f $_ }`. Every container the plugin starts carries the label `app=claude-mcp-curseforge`, so they are easy to find (they have random Docker names on purpose, since two sessions cannot share one fixed name). Containers started by an older plugin version have no label; find those with `--filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:latest` instead.
+
+To restart the server after Docker or the machine went to sleep, the client has to relaunch it: in Claude Code run `/mcp` and reconnect `curseforge` (or start a new session). A container cannot be revived from the chat, because only the client that launched it holds its stdin and stdout.
 
 ## After a computer restart (or Docker restart)
 
