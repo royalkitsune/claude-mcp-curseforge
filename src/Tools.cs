@@ -3,7 +3,7 @@ using System.Text;
 using ModelContextProtocol.Server;
 
 [McpServerToolType]
-public sealed class CfTools(Cf cf, Resolver resolver, PackService packs)
+public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusService status)
 {
     static string Err(Exception e) => e is CfException ? "ERROR: " + e.Message : "ERROR: " + e.GetType().Name + ": " + J.Clean(e.Message, 200);
 
@@ -22,8 +22,9 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs)
             foreach (var m in root.A("data"))
             {
                 n++;
-                var f = m.A("latestFiles").Where(x => FileInfoX.IsTarget(x)).OrderByDescending(FileInfoX.Date).Cast<System.Text.Json.JsonElement?>().FirstOrDefault();
-                var last = f is { } ff ? $"{FileInfoX.DateStr(ff)} {FileInfoX.Env(ff)}" : "no 1.21.1 NeoForge file listed";
+                var last = "no 1.21.1 NeoForge file listed";
+                if (FileInfoX.LatestIndexed(m) is { } ix) last = $"{J.Clean(ix.S("filename"), 80)} [{ix.I("releaseType") switch { 1 => "Release", 2 => "Beta", _ => "Alpha" }}] file {ix.I("fileId")}";
+                else if (m.A("latestFiles").Where(x => FileInfoX.IsTarget(x)).OrderByDescending(FileInfoX.Date).Cast<System.Text.Json.JsonElement?>().FirstOrDefault() is { } ff) last = $"{FileInfoX.DateStr(ff)} {FileInfoX.Env(ff)}";
                 sb.AppendLine($"{n}. {J.Clean(m.S("name"), 60)} | slug {m.S("slug")} | modId {m.I("id")} | {m.L("downloadCount"):N0} dl | last file {last}" + (m.B("allowModDistribution") == false ? " | probably distribution locked (no downloads exposed)" : ""));
                 sb.AppendLine($"   {J.Clean(m.S("summary"), 200)}");
             }
@@ -100,6 +101,14 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs)
             }
             return await resolver.ResolveAsync(ids, pack, allowBeta, note);
         }
+        catch (Exception e) { return Err(e); }
+        finally { cf.Done(); }
+    }
+
+    [McpServerTool(Name = "cf_status", ReadOnly = true), Description("Health check: is the API key present (yes/no only), is api.curseforge.com reachable, is the profiles folder found, and how many requests were used this hour. Use it first when anything fails. Never reveals the key.")]
+    public async Task<string> Status()
+    {
+        try { cf.BeginToolCall(); return (await status.ReportAsync()).Text; }
         catch (Exception e) { return Err(e); }
         finally { cf.Done(); }
     }

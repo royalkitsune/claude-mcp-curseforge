@@ -57,6 +57,7 @@ public sealed class Cf
             "(3) then retry the original request, which will now run. To silence this after the user has reviewed, set FAEWOOD_CF_KNOWN_API_VERSIONS to the live versions (for example \"v1,v2\") and update Terms.cs.");
     }
 
+    static readonly AsyncLocal<bool> pinging = new(); // a diagnostic ping never trips the shared circuit breaker
     static DateTime blockedUntil = DateTime.MinValue; // circuit breaker after 429/403
 
     public readonly int MaxPerHour = EnvInt("FAEWOOD_CF_MAX_PER_HOUR", 250);
@@ -73,6 +74,33 @@ public sealed class Cf
         var handler = new HttpClientHandler { UseProxy = Environment.GetEnvironmentVariable("FAEWOOD_ALLOW_SYSTEM_PROXY") == "1" };
         http = new HttpClient(handler) { BaseAddress = new Uri(Host), Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("FaeWoodCfMcp/1.0");
+    }
+
+    public bool HasKey => key != null;
+    // Only length and the fixed format marker, never any of the secret part.
+    public (int Length, bool Marker)? KeyShape => key == null ? null : (key.Length, key.StartsWith("$2a$10$", StringComparison.Ordinal));
+    public int MaxPerHourLimit => MaxPerHour;
+
+    // One cheap call (GET /v1/games/432) to tell "key rejected" from "network down" from "fine".
+    public static string MissingKeyHelp()
+    {
+        var container = Environment.GetEnvironmentVariable("FAEWOOD_IN_CONTAINER") == "1";
+        var where = container
+            ? "Checked inside the Docker container: the CURSEFORGE_API_KEY environment variable was empty. The plugin passes it from its api_key setting; a hand-made `docker run ... -e CURSEFORGE_API_KEY` passes it from the host (Windows) environment. "
+            : "Checked the CURSEFORGE_API_KEY and CurseForge_API_Key environment variables of this process; both were empty. ";
+        return "No CurseForge API key. " + where + "Tell the user: get a free key at console.curseforge.com and enter it in the plugin's api_key setting, or set the user environment variable CURSEFORGE_API_KEY. A variable set in Windows after Claude started is not passed through until Claude is fully quit (including the tray icon) or the user signs out and back in. Then start a new session. Never ask the user to paste the key into chat.";
+    }
+
+    public async Task<(bool Ok, string Text)> PingAsync()
+    {
+        if (key == null) return (false, "skipped (no API key)");
+        pinging.Value = true;
+        try { await SendAsync(HttpMethod.Get, "/v1/games/432", null); return (true, "reachable, key accepted"); }
+        catch (CfException e) when (e.Message.Contains("HTTP 403") || e.Message.Contains("HTTP 401")) { return (false, "reachable, but the key was REJECTED (HTTP 401/403). Check the key at console.curseforge.com"); }
+        catch (CfException e) when (e.Message.StartsWith("Network error")) { return (false, "NOT reachable (network or Docker networking problem)"); }
+        catch (CfException e) { return (false, J.Clean(e.Message, 300)); }
+        catch (Exception e) { return (false, "check failed: " + J.Clean(e.Message, 200)); }
+        finally { pinging.Value = false; }
     }
 
     public void BeginToolCall() { callCount.Value = 0; cache.BeginScope(); }
@@ -107,7 +135,7 @@ public sealed class Cf
     {
         if (!path.StartsWith("/v1/")) throw new CfException("Refusing non-API path.");
         if (DateTime.UtcNow < blockedUntil) throw new CfException($"CurseForge asked us to slow down or refused the request. Paused for about {Math.Max(1, (int)(blockedUntil - DateTime.UtcNow).TotalMinutes)} more minute(s) to respect their limits.");
-        if (key == null) throw new CfException("No CurseForge API key. Tell the user: get a free key at console.curseforge.com, set it as the user environment variable CURSEFORGE_API_KEY (or in this server's env block in the Claude config), then restart Claude. Never ask the user to paste the key into chat.");
+        if (key == null) throw new CfException(MissingKeyHelp());
         await gate.WaitAsync();
         try
         {
@@ -138,7 +166,7 @@ public sealed class Cf
                         await Task.Delay((int)Math.Min(ra, 10000));
                         continue;
                     }
-                    if (code == 429 || code == 403) blockedUntil = DateTime.UtcNow.AddMinutes(code == 429 ? 10 : 2);
+                    if ((code == 429 || code == 403) && !pinging.Value) blockedUntil = DateTime.UtcNow.AddMinutes(code == 429 ? 10 : 2);
                     if (!r.IsSuccessStatusCode)
                         throw new CfException($"CurseForge API HTTP {code} for {m.Method} {path}" + (code is 401 or 403 ? " (check the API key)" : ""));
                     return await r.Content.ReadAsStringAsync();

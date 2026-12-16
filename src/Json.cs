@@ -49,6 +49,15 @@ static class FileInfoX
         var v = Versions(f);
         return v.Contains(t.Version) && v.Contains(t.Loader);
     }
+    // latestFiles only holds the few most recent files of ANY version, so a mod that recently shipped for other
+    // versions can have none for the target. latestFilesIndexes lists the newest file per version and loader.
+    public static JsonElement? LatestIndexed(JsonElement mod, Target? t = null)
+    {
+        t ??= Target.Default;
+        return mod.A("latestFilesIndexes")
+            .Where(x => x.S("gameVersion") == t.Version && x.I("modLoader") == t.LoaderType)
+            .OrderBy(x => x.I("releaseType")).ThenByDescending(x => x.I("fileId")).Cast<JsonElement?>().FirstOrDefault(); // Release over Beta over Alpha, like cf_file
+    }
     public static string Env(JsonElement f)
     {
         var v = Versions(f);

@@ -196,3 +196,107 @@ public class StorageAndSetupTests : IDisposable
 
 [CollectionDefinition("env", DisableParallelization = true)]
 public class EnvCollection { }
+
+[Collection("env")]
+public class StatusTests : IDisposable
+{
+    readonly string tmp = Path.Combine(Path.GetTempPath(), "faewood-status-" + Guid.NewGuid().ToString("N"));
+    public StatusTests()
+    {
+        Directory.CreateDirectory(tmp);
+        Environment.SetEnvironmentVariable("FAEWOOD_CF_CACHE_DIR", Path.Combine(tmp, "state", "cache"));
+        Environment.SetEnvironmentVariable("FAEWOOD_INSTANCE_DIR", null);
+        Environment.SetEnvironmentVariable("FAEWOOD_INSTANCES_ROOT", tmp);
+    }
+    [Fact]
+    public async Task Reports_key_length_and_marker_never_the_secret()
+    {
+        var secret = "$2a$10$" + new string('Q', 12) + "ABCDEFGHIJ" + new string('z', 20);
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", secret);
+        var (text, _) = await new StatusService(new Cf(secret, new Cache())).ReportAsync(ping: false);
+        Assert.Contains($"length {secret.Length}", text);
+        Assert.Contains("marker: yes", text);
+        Assert.DoesNotContain("ABCDEFGHIJ", text);
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "2a10" + "ABCDEFGHIJKLMNOP");
+        var (bad, _) = await new StatusService(new Cf(Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY"), new Cache())).ReportAsync(ping: false);
+        Assert.Contains("marker: NO", bad);
+        Assert.DoesNotContain("ABCDEFGHIJ", bad);
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", null);
+        try { Directory.Delete(tmp, true); } catch { }
+    }
+
+    [Fact]
+    public async Task Status_never_prints_the_key_and_reports_presence()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "SECRET-KEY-VALUE-123");
+        var r = await new StatusService(new Cf("SECRET-KEY-VALUE-123", new Cache())).ReportAsync(ping: false);
+        Assert.DoesNotContain("SECRET-KEY-VALUE-123", r.Text);
+        Assert.Contains("API key: present", r.Text);
+    }
+
+    [Fact]
+    public async Task Status_flags_missing_key_and_missing_profiles()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", null);
+        Environment.SetEnvironmentVariable("CurseForge_API_Key", null);
+        var r = await new StatusService(new Cf(null, new Cache())).ReportAsync(ping: false);
+        Assert.False(r.Ok);
+        Assert.Contains("API key: MISSING", r.Text);
+        Assert.Contains("0 profile(s)", r.Text);
+    }
+
+    [Fact]
+    public async Task Status_ok_when_key_and_profile_exist()
+    {
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "$2a$10$kkkkkkkkkkkkkkkk");
+        var p = Path.Combine(tmp, "Pack One"); Directory.CreateDirectory(p); File.WriteAllText(Path.Combine(p, "minecraftinstance.json"), "{}");
+        var r = await new StatusService(new Cf("k", new Cache())).ReportAsync(ping: false);
+        Assert.True(r.Ok);
+        Assert.Contains("Pack One", r.Text);
+    }
+}
+
+public class FindIndexTests
+{
+    // Regression: JEI had a 1.21.1 NeoForge file, but latestFiles only held newer files for other versions.
+    [Fact]
+    public void Latest_indexed_finds_target_file_missing_from_latestFiles()
+    {
+        var mod = System.Text.Json.JsonDocument.Parse("""
+        {"name":"JEI","latestFiles":[{"id":9,"fileName":"jei-1.20.1-forge.jar","gameVersions":["1.20.1","Forge"]}],
+         "latestFilesIndexes":[
+           {"gameVersion":"1.20.1","fileId":9,"filename":"jei-1.20.1-forge.jar","releaseType":1,"modLoader":1},
+           {"gameVersion":"1.21.1","fileId":9882000,"filename":"old.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":9882346,"filename":"jei-1.21.1-neoforge-19.76.1.484.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":9999999,"filename":"jei-1.21.1-fabric.jar","releaseType":1,"modLoader":4}]}
+        """).RootElement;
+        Assert.False(mod.GetProperty("latestFiles").EnumerateArray().Any(f => FileInfoX.IsTarget(f)));
+        var hit = FileInfoX.LatestIndexed(mod);
+        Assert.NotNull(hit);
+        Assert.Equal(9882346, hit!.Value.GetProperty("fileId").GetInt32());
+    }
+
+    [Fact]
+    public void Missing_key_help_says_what_was_checked_and_the_restart_rule()
+    {
+        var h = Cf.MissingKeyHelp();
+        Assert.Contains("CURSEFORGE_API_KEY", h);
+        Assert.Contains("fully quit", h);
+        Assert.Contains("never ask", h.ToLowerInvariant());
+    }
+
+    [Fact]
+    public void Latest_indexed_prefers_release_over_newer_alpha()
+    {
+        var mod = System.Text.Json.JsonDocument.Parse("""
+        {"latestFilesIndexes":[
+           {"gameVersion":"1.21.1","fileId":100,"filename":"rel.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":200,"filename":"alpha.jar","releaseType":3,"modLoader":6}]}
+        """).RootElement;
+        Assert.Equal(100, FileInfoX.LatestIndexed(mod)!.Value.GetProperty("fileId").GetInt32());
+    }
+}
