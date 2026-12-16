@@ -28,7 +28,7 @@ Unofficial, read-only MCP server for CurseForge Minecraft mods. It finds mod fil
 
 1. Docker Desktop installed and running. Check: `docker info` succeeds.
 2. Pull the image: `docker pull ghcr.io/royalkitsune/claude-mcp-curseforge:latest`. The package must be public. If the pull says `unauthorized` or `denied`, it is still private: the owner makes the package public, or the user runs `docker login ghcr.io` themselves with a GitHub token that has `read:packages`.
-3. API key: a free key from console.curseforge.com. With the plugin, the user enters it in the plugin settings (stored as a sensitive value). By hand, the user sets the user environment variable `CURSEFORGE_API_KEY` in their own terminal (`setx CURSEFORGE_API_KEY "..."`) and restarts Claude. Every user needs their own key.
+3. API key: a free key from console.curseforge.com. With the plugin, the user enters it in the plugin settings (stored as a sensitive value). By hand, the user sets the user environment variable `CURSEFORGE_API_KEY` in their own terminal and restarts Claude. WARNING: CurseForge keys contain `$` characters. In PowerShell use single quotes (`setx CURSEFORGE_API_KEY '<key>'`) or the Windows Environment Variables dialog. Double quotes silently strip parts of the key and CurseForge answers HTTP 403. `cf_status` reports the key length and whether it starts with the standard `$2a$10$` marker (yes/no), never the value; if the marker is missing, tell the user to re-enter the key that way. Every user needs their own key.
 4. Profiles folder: the folder that holds the CurseForge profiles, normally `C:\Users\<user>\curseforge\minecraft\Instances` (each profile is a subfolder containing `minecraftinstance.json`). It is mounted read-only at `/profiles`. In the plugin it is the `profiles_path` setting.
 5. Start a NEW session, then smoke test: call `cf_status` (expect `Status: OK`), then `cf_find` with query `jei`.
 
@@ -53,6 +53,7 @@ Claude Desktop (`claude_desktop_config.json`):
 | No `cf_*` tools | Old session, plugin not enabled, or Docker not running. Start Docker, enable the plugin, start a new session. `/mcp` should list `plugin:curseforge:curseforge`. |
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it and wait until `docker info` works. |
 | `unauthorized` or `denied` on pull | Image still private. See checklist step 2. |
+| `API key shape: ... marker: NO` or HTTP 403 with a key present | The key was probably mangled by `$` expansion (double quotes in PowerShell). User re-enters it with single quotes or the Environment Variables dialog, restarts Claude, starts a new session. Agents never ask for or read the key. |
 | `API key: MISSING` | The key is not visible to the process Claude launched. User sets it in the plugin settings or with `setx`, fully restarts Claude, starts a new session. |
 | `key was REJECTED` (HTTP 401/403) | Wrong or revoked key. User checks it at console.curseforge.com. |
 | `NOT reachable` | No internet from the container. Check Docker Desktop networking and any VPN or firewall. |

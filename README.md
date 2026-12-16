@@ -17,7 +17,7 @@ Result: `dist\FaeWoodCfMcp.exe`.
 
 | Name | Purpose |
 |---|---|
-| CURSEFORGE_API_KEY | Required for CurseForge lookups. Your CurseForge API key. If missing, the server still starts and every lookup tool replies with how to fix it (nothing is sent to CurseForge). Set once with `setx CURSEFORGE_API_KEY "<key>"`. |
+| CURSEFORGE_API_KEY | Required for CurseForge lookups. Your CurseForge API key. If missing, the server still starts and every lookup tool replies with how to fix it (nothing is sent to CurseForge). Keys contain `$` characters, so in PowerShell use single quotes (`setx CURSEFORGE_API_KEY '<key>'`) or the Windows Environment Variables dialog. Double quotes silently strip parts of the key and CurseForge answers HTTP 403. `cf_status` reports the key length and whether it starts with the standard `$2a$10$` marker (never the value). |
 | FAEWOOD_INSTANCES_ROOT | Optional. Folder holding all your CurseForge profiles. Default `%USERPROFILE%\curseforge\minecraft\Instances`. Every subfolder with a `minecraftinstance.json` is a profile. |
 | FAEWOOD_INSTANCE_DIR | Optional. The default profile when none is named, e.g. `...\Instances\My Pack`. |
 | CurseForge_Api_VersionCheck | Optional boolean, default OFF (`true`, `1`, `yes`, `on` enable it). When on, the first request of each run probes API versions v1 to v3 (3 extra requests). If the live set differs from the one the rules were reviewed against, that request is interrupted with a notice telling Claude to re-read the CurseForge terms and tell you what changed. |
@@ -62,7 +62,7 @@ Read 2026-12-16 from the 3rd Party API Terms (page last modified 2024-08-14). Th
 
 ## Tests
 
-`dotnet test tests` runs 27 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
+`dotnet test tests` runs 28 unit tests: fingerprint hash vs reference values, file picking (Release over Beta, loader and version filters), loader parsing, profile discovery and `cf_setup`, missing-key message, and a guard that API data is never written to disk (terms 3.1e). No network or API key needed. `.github/workflows/ci.yml` runs the same on Windows plus a single-file publish smoke test.
 
 ## Run in Docker (easiest)
 

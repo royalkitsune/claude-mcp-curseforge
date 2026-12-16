@@ -208,6 +208,23 @@ public class StatusTests : IDisposable
         Environment.SetEnvironmentVariable("FAEWOOD_INSTANCE_DIR", null);
         Environment.SetEnvironmentVariable("FAEWOOD_INSTANCES_ROOT", tmp);
     }
+    [Fact]
+    public async Task Reports_key_length_and_marker_never_the_secret()
+    {
+        var secret = "$2a$10$" + new string('Q', 12) + "ABCDEFGHIJ" + new string('z', 20);
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", secret);
+        var (text, _) = await new StatusService(new Cf(secret, new Cache())).ReportAsync(ping: false);
+        Assert.Contains($"length {secret.Length}", text);
+        Assert.Contains("marker: yes", text);
+        Assert.DoesNotContain("ABCDEFGHIJ", text);
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "2a10" + "ABCDEFGHIJKLMNOP");
+        var (bad, ok) = await new StatusService(new Cf(Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY"), new Cache())).ReportAsync(ping: false);
+        Assert.False(ok);
+        Assert.Contains("marker: NO", bad);
+        Assert.Contains("single quotes", bad);
+        Assert.DoesNotContain("ABCDEFGHIJ", bad);
+    }
+
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", null);
@@ -237,7 +254,7 @@ public class StatusTests : IDisposable
     [Fact]
     public async Task Status_ok_when_key_and_profile_exist()
     {
-        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "k");
+        Environment.SetEnvironmentVariable("CURSEFORGE_API_KEY", "$2a$10$kkkkkkkkkkkkkkkk");
         var p = Path.Combine(tmp, "Pack One"); Directory.CreateDirectory(p); File.WriteAllText(Path.Combine(p, "minecraftinstance.json"), "{}");
         var r = await new StatusService(new Cf("k", new Cache())).ReportAsync(ping: false);
         Assert.True(r.Ok);
