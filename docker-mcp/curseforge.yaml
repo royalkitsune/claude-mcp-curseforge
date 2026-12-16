@@ -1,0 +1,17 @@
+# Docker MCP Toolkit server entry for claude-mcp-curseforge (UNTESTED, see README.md in this folder).
+# Edit the volumes line to your own CurseForge profiles folder before creating the profile.
+name: curseforge
+title: CurseForge Pack Helper
+type: server
+description: Read-only CurseForge lookups, dependency resolution and modpack checks for Minecraft profiles. Never downloads or installs anything.
+image: claude-mcp-curseforge:local
+volumes:
+  # host folder with your CurseForge profiles : where the server looks : read-only
+  - "C:\\Users\\YOUR_NAME\\curseforge\\minecraft\\Instances:/profiles:ro"
+secrets:
+  - name: curseforge.api_key
+    env: CURSEFORGE_API_KEY
+    example: your-curseforge-api-key
+    description: Your own CurseForge API key from console.curseforge.com. Never share it.
+allowHosts:
+  - api.curseforge.com:443
