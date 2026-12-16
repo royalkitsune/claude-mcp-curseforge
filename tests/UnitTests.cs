@@ -259,3 +259,33 @@ public class StatusTests : IDisposable
         Assert.Contains("Pack One", r.Text);
     }
 }
+
+public class FindIndexTests
+{
+    // Regression: JEI had a 1.21.1 NeoForge file, but latestFiles only held newer files for other versions.
+    [Fact]
+    public void Latest_indexed_finds_target_file_missing_from_latestFiles()
+    {
+        var mod = System.Text.Json.JsonDocument.Parse("""
+        {"name":"JEI","latestFiles":[{"id":9,"fileName":"jei-1.20.1-forge.jar","gameVersions":["1.20.1","Forge"]}],
+         "latestFilesIndexes":[
+           {"gameVersion":"1.20.1","fileId":9,"filename":"jei-1.20.1-forge.jar","releaseType":1,"modLoader":1},
+           {"gameVersion":"1.21.1","fileId":9882000,"filename":"old.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":9882346,"filename":"jei-1.21.1-neoforge-19.76.1.484.jar","releaseType":1,"modLoader":6},
+           {"gameVersion":"1.21.1","fileId":9999999,"filename":"jei-1.21.1-fabric.jar","releaseType":1,"modLoader":4}]}
+        """).RootElement;
+        Assert.False(mod.GetProperty("latestFiles").EnumerateArray().Any(f => FileInfoX.IsTarget(f)));
+        var hit = FileInfoX.LatestIndexed(mod);
+        Assert.NotNull(hit);
+        Assert.Equal(9882346, hit!.Value.GetProperty("fileId").GetInt32());
+    }
+
+    [Fact]
+    public void Missing_key_help_says_what_was_checked_and_the_restart_rule()
+    {
+        var h = Cf.MissingKeyHelp();
+        Assert.Contains("CURSEFORGE_API_KEY", h);
+        Assert.Contains("fully quit", h);
+        Assert.Contains("never ask", h.ToLowerInvariant());
+    }
+}

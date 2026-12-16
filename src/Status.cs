@@ -24,7 +24,7 @@ public sealed class StatusService(Cf cf)
             sb.AppendLine($"API key shape: length {k.Length}, starts with the standard \"$2a$10$\" marker: {(marker ? "yes" : "NO")}");
             markerMissing = !marker;
         }
-        if (!hasKey) problems.Add("API key missing: the user must set CURSEFORGE_API_KEY (plugin setting or user environment variable) and start a new session");
+        if (!hasKey) problems.Add(Cf.MissingKeyHelp());
 
         if (ping)
         {

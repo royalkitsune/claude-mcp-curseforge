@@ -79,6 +79,15 @@ public sealed class Cf
     public int MaxPerHourLimit => MaxPerHour;
 
     // One cheap call (GET /v1/games/432) to tell "key rejected" from "network down" from "fine".
+    public static string MissingKeyHelp()
+    {
+        var container = Environment.GetEnvironmentVariable("FAEWOOD_IN_CONTAINER") == "1";
+        var where = container
+            ? "Checked inside the Docker container: the CURSEFORGE_API_KEY environment variable was empty. The plugin passes it from its api_key setting; a hand-made `docker run ... -e CURSEFORGE_API_KEY` passes it from the host (Windows) environment. "
+            : "Checked the CURSEFORGE_API_KEY and CurseForge_API_Key environment variables of this process; both were empty. ";
+        return "No CurseForge API key. " + where + "Tell the user: get a free key at console.curseforge.com and enter it in the plugin's api_key setting, or set the user environment variable CURSEFORGE_API_KEY. A variable set in Windows after Claude started is not passed through until Claude is fully quit (including the tray icon) or the user signs out and back in. Then start a new session. Never ask the user to paste the key into chat.";
+    }
+
     public async Task<(bool Ok, string Text)> PingAsync()
     {
         if (key == null) return (false, "skipped (no API key)");
@@ -123,7 +132,7 @@ public sealed class Cf
     {
         if (!path.StartsWith("/v1/")) throw new CfException("Refusing non-API path.");
         if (DateTime.UtcNow < blockedUntil) throw new CfException($"CurseForge asked us to slow down or refused the request. Paused for about {Math.Max(1, (int)(blockedUntil - DateTime.UtcNow).TotalMinutes)} more minute(s) to respect their limits.");
-        if (key == null) throw new CfException("No CurseForge API key. Tell the user: get a free key at console.curseforge.com, set it as the user environment variable CURSEFORGE_API_KEY (or in this server's env block in the Claude config), then restart Claude. Never ask the user to paste the key into chat.");
+        if (key == null) throw new CfException(MissingKeyHelp());
         await gate.WaitAsync();
         try
         {
