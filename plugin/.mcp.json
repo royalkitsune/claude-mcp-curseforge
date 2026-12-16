@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "curseforge": {
+      "command": "${user_config.exe_path}",
+      "env": {
+        "CURSEFORGE_API_KEY": "${user_config.api_key}"
+      }
+    }
+  }
+}

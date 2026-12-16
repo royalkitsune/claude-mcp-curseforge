@@ -1,0 +1,22 @@
+{
+  "name": "curseforge",
+  "description": "Unofficial read-only CurseForge MCP server: find mod files, resolve dependencies, check profiles. Needs the FaeWoodCfMcp.exe build and your own CurseForge API key.",
+  "version": "0.1.0",
+  "author": { "name": "royalkitsune" },
+  "repository": "https://github.com/royalkitsune/claude-mcp-curseforge",
+  "userConfig": {
+    "exe_path": {
+      "type": "file",
+      "title": "Path to FaeWoodCfMcp.exe",
+      "description": "Full path to the built FaeWoodCfMcp.exe (download it from this repo's CI artifacts or releases)",
+      "required": true
+    },
+    "api_key": {
+      "type": "string",
+      "title": "CurseForge API key",
+      "description": "Your own key from console.curseforge.com. Never share it.",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}
