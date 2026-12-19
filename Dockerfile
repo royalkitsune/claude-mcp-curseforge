@@ -1,5 +1,5 @@
 # Unofficial read-only CurseForge MCP server. Run: docker run -i --rm -e CURSEFORGE_API_KEY -v "<profiles folder>:/profiles:ro" -v faewood-cf-state:/state <image>
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/ ./
 RUN dotnet publish FaeWoodCfMcp.csproj -c Release -o /out -p:UseAppHost=false
