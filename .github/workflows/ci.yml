@@ -30,3 +30,14 @@ jobs:
             dist/FaeWoodCfMcp.exe
             dist/FaeWoodCfMcp.exe.sha256
           retention-days: 30
+  docker:
+    # The image is only built on main by docker.yml; build it on every PR too so
+    # base-image bumps (dotnet/sdk, dotnet/runtime) are tested before merge.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t faewood-cf-mcp:ci .
+      - name: Smoke test (the image's runtime can start the app)
+        run: docker run --rm --entrypoint dotnet faewood-cf-mcp:ci /app/FaeWoodCfMcp.dll --hash /app/FaeWoodCfMcp.dll
