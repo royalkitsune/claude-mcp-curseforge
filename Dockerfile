@@ -4,7 +4,7 @@ WORKDIR /src
 COPY src/ ./
 RUN dotnet publish FaeWoodCfMcp.csproj -c Release -o /out -p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 WORKDIR /app
 COPY --from=build /out/ ./
 # Profiles are mounted read-only at /profiles. The only writable place is /state (request counter, jar hashes, config).
