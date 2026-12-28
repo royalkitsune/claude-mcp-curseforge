@@ -68,10 +68,10 @@ Read 2026-12-16 from the 3rd Party API Terms (page last modified 2024-08-14). Th
 
 Needs Docker Desktop (Linux containers). The image is built by CI and published to `ghcr.io/royalkitsune/claude-mcp-curseforge`. The `curseforge` plugin (from a Claude Code plugin marketplace that lists it) runs it for you and asks for your profiles folder and API key once:
 
-    docker run -i --rm --init --label app=claude-mcp-curseforge -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.1
+    docker run -i --rm --init --label app=claude-mcp-curseforge -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2
 
 The container gets the profiles folder read-only, a small state volume (request counter, jar hashes) and the key, and nothing else from your PC. If the image is private, run `docker login ghcr.io` once with a token that has `read:packages`.
 
 ## For agents and troubleshooting
 
-The full setup checklist, the literal `claude mcp add` command, tool list, troubleshooting table and the explanation of `CurseForge_Api_VersionCheck` are in [`plugin/skills/setup/SKILL.md`](plugin/skills/setup/SKILL.md). Installed through the plugin, it loads as the `curseforge:setup` skill. Key points: the server only loads in sessions started after the plugin is enabled and Docker is running, it needs the user's own PC (not a cloud session), and `cf_status` (or `--selftest` in a terminal) says which part is broken: key, network or profiles path.
+The full setup checklist, tool list and the explanation of `CurseForge_Api_VersionCheck` are in [`plugin/skills/setup/SKILL.md`](plugin/skills/setup/SKILL.md). The literal `claude mcp add` command is in [`references/manual-setup.md`](plugin/skills/setup/references/manual-setup.md) and the troubleshooting table in [`references/troubleshooting.md`](plugin/skills/setup/references/troubleshooting.md). Installed through the plugin, it loads as the `curseforge:setup` skill. Key points: the server only loads in sessions started after the plugin is enabled and Docker is running, it needs the user's own PC (not a cloud session), and `cf_status` (or `--selftest` in a terminal) says which part is broken: key, network or profiles path.
