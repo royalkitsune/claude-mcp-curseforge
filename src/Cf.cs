@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 public sealed class CfException(string m) : Exception(m);
 
-// CurseForge REST client. One hardcoded host, HTTPS only, sequential, rate limited, cached.
+// CurseForge REST client. It contacts one hardcoded host over HTTPS only, sends one request at a time,
+// limits the request rate, and reuses responses within one tool call.
 public sealed class Cf
 {
     const string Host = "https://api.curseforge.com";
@@ -29,8 +30,9 @@ public sealed class Cf
         catch { lastSend = DateTime.UtcNow; return -1; }
     }
 
-    // Once per server run, before the first real request: which API versions respond? If that differs from what
-    // Terms.cs was reviewed against, stop and tell the caller to re-read the terms (the server itself cannot fetch them).
+    // Once per server run, before the first real request, checks which API versions respond. If they
+    // differ from the versions that Terms.cs was reviewed against, stops and tells the caller to
+    // re-read the terms. The server can't fetch the terms itself.
     async Task VersionCheckAsync()
     {
         if (versionChecked) return;
@@ -43,7 +45,7 @@ public sealed class Cf
         {
             var s = await ProbeAsync($"/{v}/games/432");
             if (s == -1 || s >= 500 || s == 429) { inconclusive = true; continue; }
-            if (s != 404 && s != 410) live.Add(v); // 200/401/403/3xx all mean the route exists
+            if (s != 404 && s != 410) live.Add(v); // any other status means that the route exists
         }
         if (live.SetEquals(known) || inconclusive) return; // an inconclusive probe never blocks work
         var added = live.Except(known).OrderBy(x => x).ToList();
@@ -58,7 +60,7 @@ public sealed class Cf
     }
 
     static readonly AsyncLocal<bool> pinging = new(); // a diagnostic ping never trips the shared circuit breaker
-    static DateTime blockedUntil = DateTime.MinValue; // circuit breaker after 429/403
+    static DateTime blockedUntil = DateTime.MinValue; // no requests before this (set on 429/403)
 
     public readonly int MaxPerHour = EnvInt("FAEWOOD_CF_MAX_PER_HOUR", 250);
     public readonly int MaxPerToolCall = EnvInt("FAEWOOD_CF_MAX_PER_CALL", 80);
@@ -70,18 +72,18 @@ public sealed class Cf
     public Cf(string? key, Cache cache)
     {
         this.key = key; this.cache = cache;
-        // Terms 3.1: do not hide identity or location (proxy/VPN). Ignore system proxies unless the user opts in (corporate networks).
+        // Terms section 3.1: don't hide your identity or location with a proxy or VPN. So the client
+        // ignores system proxies unless the user turns them on, for example on a corporate network.
         var handler = new HttpClientHandler { UseProxy = Environment.GetEnvironmentVariable("FAEWOOD_ALLOW_SYSTEM_PROXY") == "1" };
         http = new HttpClient(handler) { BaseAddress = new Uri(Host), Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("FaeWoodCfMcp/1.0");
     }
 
     public bool HasKey => key != null;
-    // Only length and the fixed format marker, never any of the secret part.
+    // Gets the key's length and whether it has the fixed prefix. Never exposes the secret part.
     public (int Length, bool Marker)? KeyShape => key == null ? null : (key.Length, key.StartsWith("$2a$10$", StringComparison.Ordinal));
     public int MaxPerHourLimit => MaxPerHour;
 
-    // One cheap call (GET /v1/games/432) to tell "key rejected" from "network down" from "fine".
     public static string MissingKeyHelp()
     {
         var container = Environment.GetEnvironmentVariable("FAEWOOD_IN_CONTAINER") == "1";
@@ -91,6 +93,8 @@ public sealed class Cf
         return "No CurseForge API key. " + where + "Tell the user: get a free key at console.curseforge.com and enter it in the plugin's api_key setting, or set the user environment variable CURSEFORGE_API_KEY. A variable set in Windows after Claude started is not passed through until Claude is fully quit (including the tray icon) or the user signs out and back in. Then start a new session. Never ask the user to paste the key into chat.";
     }
 
+    // Makes one cheap request (GET /v1/games/432) to tell a rejected key from a network failure or a
+    // working setup.
     public async Task<(bool Ok, string Text)> PingAsync()
     {
         if (key == null) return (false, "skipped (no API key)");
@@ -217,7 +221,8 @@ public sealed class Cf
         return res;
     }
 
-    // Candidate files for the pack target (1.21.1 + NeoForge), newest first as returned by the API.
+    // Gets up to 200 files of a mod for the target version and loader (default: 1.21.1 NeoForge), in
+    // the order that the API returns them.
     public async Task<List<JsonElement>> CandidatesAsync(int modId, Target? t = null)
     {
         t ??= Target.Default;
@@ -255,7 +260,7 @@ public sealed class Cf
         return J.Parse(await SendAsync(HttpMethod.Post, "/v1/fingerprints/432", body)).P("data") ?? default;
     }
 
-    // slug, numeric id, or curseforge.com URL -> modId
+    // Converts a slug, numeric mod ID, or curseforge.com URL to a mod ID.
     public async Task<int> ResolveModRef(string input)
     {
         var s = (input ?? "").Trim();
