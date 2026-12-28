@@ -11,6 +11,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The .NET images must match TargetFramework in the .csproj files, so major versions are
+    # raised by hand together with it.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
