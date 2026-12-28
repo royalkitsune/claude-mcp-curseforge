@@ -26,8 +26,9 @@ public sealed class PackService(Cf cf, Cache cache)
 {
     public static string? DefaultPath => Environment.GetEnvironmentVariable("FAEWOOD_INSTANCE_DIR");
 
-    // Profiles: every folder under the CurseForge Instances root that holds minecraftinstance.json,
-    // plus FAEWOOD_INSTANCE_DIR if set. Root: FAEWOOD_INSTANCES_ROOT, else %USERPROFILE%\curseforge\minecraft\Instances.
+    // A profile is a folder under InstancesRoot that holds minecraftinstance.json.
+    // FAEWOOD_INSTANCE_DIR, if it's an existing folder, is also a profile. ConfigPath is the file
+    // where cf_setup saves the root.
     static string ConfigPath => Path.Combine(Directory.GetParent(Cache.Dir)?.FullName ?? Cache.Dir, "config.json");
 
     static string? SavedRoot()
@@ -36,7 +37,7 @@ public sealed class PackService(Cf cf, Cache cache)
         catch { return null; }
     }
 
-    // Where the CurseForge app usually keeps profiles (first existing wins).
+    // Where the CurseForge app usually keeps profiles. InstancesRoot uses the first that holds a profile.
     static IEnumerable<string> DefaultRoots()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -51,7 +52,7 @@ public sealed class PackService(Cf cf, Cache cache)
         catch { return false; }
     }
 
-    // Order: env var, folder saved by cf_setup, default locations.
+    // The profiles root: FAEWOOD_INSTANCES_ROOT, else the folder saved by cf_setup, else a default location.
     public static string InstancesRoot =>
         Environment.GetEnvironmentVariable("FAEWOOD_INSTANCES_ROOT") is { Length: > 0 } r ? r
         : SavedRoot() is { } s && Directory.Exists(s) ? s
@@ -104,7 +105,8 @@ public sealed class PackService(Cf cf, Cache cache)
         return list;
     }
 
-    // profile: null (default), a name or unique part of a name, or "all". Names only, never paths.
+    // Selects by name, by part of a name that matches one profile, or "all". A null profile selects
+    // the default. Paths aren't accepted.
     public static List<(string Name, string Path)> SelectProfiles(string? profile)
     {
         var all = ListProfiles();
@@ -217,7 +219,8 @@ public sealed class PackService(Cf cf, Cache cache)
             foreach (var f in mroot.A("files")) Add(f.I("projectID"), f.I("fileID"));
         }
 
-        // jars on disk
+        // List the jars on disk, then identify the CurseForge file for each one. The dummy "x" child
+        // lets Inside accept the pack root itself.
         var jars = new List<string>();
         if (modsDir != null && Directory.Exists(modsDir) && Inside(pack.Root, modsDir == pack.Root ? Path.Combine(modsDir, "x") : modsDir + Path.DirectorySeparatorChar + "x"))
             jars = Directory.EnumerateFiles(modsDir, "*.jar", SearchOption.TopDirectoryOnly).Where(j => Inside(pack.Root, j)).ToList();
@@ -269,7 +272,7 @@ public sealed class PackService(Cf cf, Cache cache)
         return pack;
     }
 
-    // ---- reports ----
+    // Text reports for cf_pack: CheckAsync for mode "check", UpdatesAsync for mode "updates".
     public async Task<string> CheckAsync(Pack pack, Resolver resolver)
     {
         var mods = await cf.GetModsAsync(pack.ModFiles.Keys);
@@ -289,7 +292,7 @@ public sealed class PackService(Cf cf, Cache cache)
         var missingFiles = pack.ModFiles.Values.SelectMany(x => x).Where(f => !pack.Files.ContainsKey(f)).ToList();
         if (missingFiles.Count > 0) sb.AppendLine($"File details unavailable for {missingFiles.Count} installed file id(s) (removed from CurseForge, or probably distribution locked: info visible but files hidden): {string.Join(", ", missingFiles.Take(10))}");
 
-        // missing required deps (embedded in another installed file counts as present)
+        // Find missing required deps. A dep embedded in another installed file counts as present.
         var embedded = pack.Files.Values.SelectMany(f => FileInfoX.Deps(f)).Where(d => d.Type is 1 or 6).Select(d => d.ModId).ToHashSet();
         var missing = new Dictionary<int, HashSet<int>>();
         foreach (var f in pack.Files.Values)

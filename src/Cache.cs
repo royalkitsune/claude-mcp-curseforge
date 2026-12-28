@@ -1,9 +1,9 @@
 using System.Text.Json;
 
-// CurseForge 3rd Party API terms 3.1(e) forbid saving or caching API data. So API responses are kept ONLY in a
-// per-tool-call, in-memory scope (dedup inside one operation) and are dropped when the call ends.
-// Only these are persisted to disk: our own request counter ("rl:") and locally computed jar hashes ("fp:").
-// Neither is data obtained through the API.
+// The CurseForge API terms, section 3.1(e), forbid saving or caching API data. So API responses go only
+// into `scope`, a memory store that lasts for one tool call and stops that call from requesting the
+// same data twice. The long-lived dictionary `d` is saved to disk. It holds only the request counter
+// ("rl:" keys) and jar fingerprints computed on this computer ("fp:" keys), not API data.
 public sealed class Cache
 {
     record Entry(long T, string V);

@@ -17,10 +17,10 @@ if (args.Length == 1 && args[0] == "--selftest") // health check without an MCP 
     Console.WriteLine(r.Text);
     return r.Ok ? 0 : 1;
 }
-// Read-only FaeWood Hollow CurseForge MCP server (stdio). Only host contacted: api.curseforge.com.
+// Read-only CurseForge MCP server (stdio). The only host that it contacts is api.curseforge.com.
 var key = Environment.GetEnvironmentVariable("CURSEFORGE_API_KEY")
           ?? Environment.GetEnvironmentVariable("CurseForge_API_Key");
-key = string.IsNullOrWhiteSpace(key) ? null : key.Trim(); // start anyway; tools explain how to fix it
+key = string.IsNullOrWhiteSpace(key) ? null : key.Trim(); // no key is fine; tools explain the fix
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
