@@ -5,7 +5,8 @@ public sealed class Resolver(Cf cf)
 {
     public sealed record Pick(JsonElement? File, string? Note);
 
-    // Rule 1: available, tagged 1.21.1 + NeoForge, Release > Beta > Alpha, newest wins.
+    // Picks an available file for the target version and loader: the newest Release, else the newest
+    // Beta, else the newest Alpha. allowBeta changes only the note, not which file is picked.
     public static Pick PickFile(IEnumerable<JsonElement> files, bool allowBeta, Target? t = null)
     {
         var ok = files.Where(f => f.B("isAvailable") == true && FileInfoX.IsTarget(f, t)).ToList();
@@ -51,7 +52,7 @@ public sealed class Resolver(Cf cf)
                 if (!mods.TryGetValue(id, out var mod)) { blockers.Add($"modId {id}: not found on CurseForge"); continue; }
                 var name = J.Clean(mod.S("name"), 80); var slug = mod.S("slug");
 
-                if (pack != null && pack.Has(id)) // rule 2: pinned in pack wins
+                if (pack != null && pack.Has(id)) // the installed file stays, even if a newer one exists
                 {
                     var inst = pack.FileOf(id);
                     var line = $"{name} (modId {id}): installed {(inst is { } fi ? fi.S("fileName") : "file " + pack.FileIds(id).First())}";
@@ -98,7 +99,7 @@ public sealed class Resolver(Cf cf)
         string Nm(int id) => names.TryGetValue(id, out var m) ? J.Clean(m.S("name"), 60) : $"modId {id}";
         foreach (var n in nodes) if (neededBy.TryGetValue(n.ModId, out var nb)) n.NeededBy = nb;
 
-        // rule 7: incompatibilities in both directions
+        // Check incompatibility both ways: what new mods declare and what pack mods declare.
         var listIds = nodes.Select(n => n.ModId).ToHashSet();
         foreach (var n in nodes)
             foreach (var inc in n.Inc)

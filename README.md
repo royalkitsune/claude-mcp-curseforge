@@ -8,6 +8,8 @@ Tools: `cf_find`, `cf_file`, `cf_resolve`, `cf_pack` (check | updates | list), `
 
 ## Build (Windows PC, .NET 10 SDK)
 
+You need to build only if you don't [run the server in Docker](#run-in-docker-easiest).
+
     cd src
     dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o ..\dist
 
@@ -17,21 +19,54 @@ Result: `dist\FaeWoodCfMcp.exe`.
 
 | Name | Purpose |
 |---|---|
-| CURSEFORGE_API_KEY | Required for CurseForge lookups. Your CurseForge API key. If missing, the server still starts and every lookup tool replies with how to fix it (nothing is sent to CurseForge). Keys contain `$` characters, so in PowerShell use single quotes (`setx CURSEFORGE_API_KEY '<key>'`) or the Windows Environment Variables dialog. Double quotes silently strip parts of the key and CurseForge answers HTTP 403. `cf_status` reports the key length and whether it starts with the standard `$2a$10$` marker (never the value). |
-| FAEWOOD_INSTANCES_ROOT | Optional. Folder holding all your CurseForge profiles. Default `%USERPROFILE%\curseforge\minecraft\Instances`. Every subfolder with a `minecraftinstance.json` is a profile. |
-| FAEWOOD_INSTANCE_DIR | Optional. The default profile when none is named, e.g. `...\Instances\My Pack`. |
-| CurseForge_Api_VersionCheck | Optional boolean, default OFF (`true`, `1`, `yes`, `on` enable it). When on, the first request of each run probes API versions v1 to v3 (3 extra requests). If the live set differs from the one the rules were reviewed against, that request is interrupted with a notice telling Claude to re-read the CurseForge terms and tell you what changed. |
-| FAEWOOD_CF_KNOWN_API_VERSIONS | Optional. Versions you have reviewed, e.g. `v1,v2`. Silences the notice after review (also update `Terms.cs`). |
-| FAEWOOD_ALLOW_SYSTEM_PROXY | Optional. `1` lets the server use the system proxy (corporate networks only). |
-| FAEWOOD_CF_MAX_PER_HOUR | Optional. Rolling hourly request cap, default 250. |
-| FAEWOOD_CF_MAX_PER_CALL | Optional. Cap per tool call, default 80. |
-| FAEWOOD_CF_MIN_SPACING_MS | Optional. Minimum gap between requests, default 250. |
+| `CURSEFORGE_API_KEY` | Your CurseForge API key. Required for CurseForge lookups. See [API key](#api-key). |
+| `FAEWOOD_INSTANCES_ROOT` | Optional. Folder that holds all your CurseForge profiles. See [Profiles](#profiles). |
+| `FAEWOOD_INSTANCE_DIR` | Optional. The default profile when you don't name one, such as `...\Instances\My Pack`. |
+| `CurseForge_Api_VersionCheck` | Optional. Off by default. See [API version check](#api-version-check). |
+| `FAEWOOD_CF_KNOWN_API_VERSIONS` | Optional. API versions that you reviewed, such as `v1,v2`. |
+| `FAEWOOD_ALLOW_SYSTEM_PROXY` | Optional. `1` lets the server use the system proxy. Use it only on corporate networks. |
+| `FAEWOOD_CF_MAX_PER_HOUR` | Optional. Request cap for any rolling hour. Default 250. |
+| `FAEWOOD_CF_MAX_PER_CALL` | Optional. Default 80. See [Request limits](#request-limits). |
+| `FAEWOOD_CF_MIN_SPACING_MS` | Optional. Minimum gap between requests, in milliseconds. Default 250. |
+
+### Request limits
+
+When the hourly cap is reached, tools that need an API request fail until a slot opens. The error says that cached
+lookups still work, but the server keeps API data only for the current tool call.
+
+`FAEWOOD_CF_MAX_PER_CALL` doesn't currently limit a whole tool call. The count restarts with each API request, so it
+covers only that request and its retries.
+
+### API key
+
+If the key is missing, the server still starts, and lookup tools reply with how to fix it. Nothing is sent to
+CurseForge.
+
+CurseForge keys contain `$` characters. In PowerShell, use single quotes
+(`setx CURSEFORGE_API_KEY '<key>'`) or the Windows Environment Variables dialog. Double quotes silently remove
+parts of the key, and CurseForge then answers HTTP 403.
+
+`cf_status` reports the key length and whether the key starts with the standard `$2a$10$` marker. It never shows
+the key.
+
+### API version check
+
+To turn on the check, set `CurseForge_Api_VersionCheck` to `true`, `1`, `yes`, or `on`. The first request of each
+run then checks CurseForge API versions v1 to v3, which takes 3 extra requests. If the versions that respond differ from the
+ones that the terms rules were reviewed against (currently `v1`), the server interrupts that request with a notice. The notice
+tells Claude to reread the CurseForge terms and tell you what changed.
+
+After you review the change, set `FAEWOOD_CF_KNOWN_API_VERSIONS` to the versions that you reviewed to stop the
+notice. Also update `src/Terms.cs`.
 
 ## Profiles
 
+A profile is a folder that holds `minecraftinstance.json`. The profiles folder holds your profiles. By default,
+it's `%USERPROFILE%\curseforge\minecraft\Instances` or the same path under your Documents folder.
+
 First run: the server checks the default CurseForge locations. If it finds no profiles, its tools tell Claude to ask you for the folder, and Claude saves it once with `cf_setup instancesRoot=<folder>` (stored in `%LOCALAPPDATA%\FaeWoodCfMcp\config.json`). Lookup order: `FAEWOOD_INSTANCES_ROOT`, saved folder, default locations. `cf_setup` with no argument shows what is in use.
 
-`cf_pack mode=list` shows discovered profiles. Pass `profile=<name or part of it>` to `cf_pack` or `cf_resolve`, or `profile=all` to `cf_pack`. Each profile's Minecraft version and loader come from its own `minecraftinstance.json`, so a Fabric 1.20.1 profile resolves against Fabric 1.20.1. With no profile given, `FAEWOOD_INSTANCE_DIR` is used, or the only profile if there is just one. `cf_find` always searches 1.21.1 NeoForge.
+`cf_pack mode=list` shows discovered profiles. Pass `profile=<name or part of it>` to `cf_pack` or `cf_resolve`, or `profile=all` to `cf_pack`. Each profile's Minecraft version and loader come from its own `minecraftinstance.json`, so a Fabric 1.20.1 profile resolves against Fabric 1.20.1. With no profile given, `FAEWOOD_INSTANCE_DIR` is used, or the only profile if there is just one. If there are several profiles and `FAEWOOD_INSTANCE_DIR` isn't set, the tool asks you to name one. `cf_find` and `cf_file` always use 1.21.1 NeoForge, even if your profile uses another version.
 
 ## Register
 
@@ -51,11 +86,11 @@ Not verified: search (cf_find and slug input) returned HTTP 403 from the sandbox
 
 ## CurseForge API terms (hard-coded, see `src/Terms.cs`)
 
-Read 2026-12-16 from the 3rd Party API Terms (page last modified 2024-08-14). This is the builder's reading, not legal advice.
+Read 2026-12-16 from the [3rd Party API Terms](https://support.curseforge.com/support/solutions/articles/9000207405-curseforge-3rd-party-api-terms-and-conditions) (page last modified 2024-08-14). This is the builder's reading, not legal advice.
 
 - **No saving or caching of API data (3.1e).** API responses live in memory for one tool call only, then are dropped. Repeat questions call the API again, so the hourly cap matters more.
 - **Key never shared (2.2).** Read from an env var, sent only to api.curseforge.com, never logged, returned or written to disk.
-- **Quota (2.3).** Hourly and per-call caps, request spacing, and a pause after any 429 (10 min) or 403 (2 min).
+- **Quota (2.3).** An hourly cap, request spacing, and a pause after any 429 (10 min) or 403 (2 min).
 - **No hiding identity or location (3.1).** System proxies are ignored unless `FAEWOOD_ALLOW_SYSTEM_PROXY=1`. Honest User-Agent, documented /v1 endpoints only.
 - **Distribution toggle.** Projects that opted out are not exposed by the API. The server never fetches `downloadUrl`, never builds CDN links, and never works around a missing file. It links only to the public curseforge.com page.
 - Public release note: the terms apply to approved apps and keys, so a public release should have users bring their own key and should be checked against the current terms first.
