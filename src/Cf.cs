@@ -176,7 +176,11 @@ public sealed class Cf
         finally { gate.Release(); }
     }
 
-    // ---- lookups (cached 24h) ----
+    /// <summary>
+    /// Gets CurseForge mods by ID, in batches of 50. IDs that CurseForge doesn't return are missing
+    /// from the result. <c>Cache</c> holds mods in memory for the current tool call only and never
+    /// writes them to disk, because the CurseForge terms forbid storing API data.
+    /// </summary>
     public async Task<Dictionary<int, JsonElement>> GetModsAsync(IEnumerable<int> ids)
     {
         var res = new Dictionary<int, JsonElement>();

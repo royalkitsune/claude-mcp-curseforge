@@ -1,10 +1,10 @@
 # Unofficial read-only CurseForge MCP server. Run: docker run -i --rm -e CURSEFORGE_API_KEY -v "<profiles folder>:/profiles:ro" -v faewood-cf-state:/state <image>
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY src/ ./
 RUN dotnet publish FaeWoodCfMcp.csproj -c Release -o /out -p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/runtime:11.0
+FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /out/ ./
 # Profiles are mounted read-only at /profiles. The only writable place is /state (request counter, jar hashes, config).
