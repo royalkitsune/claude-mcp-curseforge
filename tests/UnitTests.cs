@@ -25,22 +25,15 @@ public class UnitTests
     [Fact]
     public void Pick_prefers_release_over_newer_beta()
     {
-        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", Nf), F(2, 2, "2026-06-01", Nf) }, false);
+        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", Nf), F(2, 2, "2026-06-01", Nf) });
         Assert.Equal(1, p.File!.Value.GetProperty("id").GetInt32());
         Assert.Null(p.Note);
     }
 
     [Fact]
-    public void Pick_allowBeta_still_prefers_release()
-    {
-        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", Nf), F(2, 2, "2026-06-01", Nf) }, true);
-        Assert.Equal(1, p.File!.Value.GetProperty("id").GetInt32());
-    }
-
-    [Fact]
     public void Pick_falls_back_to_beta_and_says_so()
     {
-        var p = Resolver.PickFile(new[] { F(2, 2, "2026-06-01", Nf), F(3, 3, "2026-07-01", Nf) }, false);
+        var p = Resolver.PickFile(new[] { F(2, 2, "2026-06-01", Nf), F(3, 3, "2026-07-01", Nf) });
         Assert.Equal(2, p.File!.Value.GetProperty("id").GetInt32());
         Assert.Contains("Beta", p.Note);
     }
@@ -49,21 +42,21 @@ public class UnitTests
     public void Pick_skips_wrong_loader_wrong_version_and_unavailable()
     {
         var files = new[] { F(1, 1, "2026-01-01", new[] { "1.21.1", "Fabric" }), F(2, 1, "2026-01-01", new[] { "1.20.1", "NeoForge" }), F(3, 1, "2026-01-01", Nf, avail: false) };
-        Assert.Null(Resolver.PickFile(files, true).File);
+        Assert.Null(Resolver.PickFile(files).File);
     }
 
     [Fact]
     public void Pick_uses_the_given_target()
     {
         var t = new Target("1.20.1", "Fabric", 4);
-        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", new[] { "1.20.1", "Fabric" }) }, false, t);
+        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", new[] { "1.20.1", "Fabric" }) }, t);
         Assert.NotNull(p.File);
     }
 
     [Fact]
     public void Pick_newest_wins_within_tier()
     {
-        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", Nf), F(2, 1, "2026-03-01", Nf) }, false);
+        var p = Resolver.PickFile(new[] { F(1, 1, "2026-01-01", Nf), F(2, 1, "2026-03-01", Nf) });
         Assert.Equal(2, p.File!.Value.GetProperty("id").GetInt32());
     }
 
@@ -158,6 +151,25 @@ public class StorageAndSetupTests : IDisposable
         var cf = new Cf(null, new Cache());
         var ex = await Assert.ThrowsAsync<CfException>(() => cf.GetModsAsync(new[] { 1 }));
         Assert.Contains("CURSEFORGE_API_KEY", ex.Message);
+    }
+
+    static async Task SendOne(Cf cf) { await Task.Yield(); cf.ChargeBudget(); }
+
+    [Fact]
+    public async Task Per_call_cap_counts_every_request_of_one_tool_call()
+    {
+        Environment.SetEnvironmentVariable("FAEWOOD_CF_MAX_PER_CALL", "3");
+        try
+        {
+            var cf = new Cf("k", new Cache());
+            cf.BeginToolCall();
+            for (var i = 0; i < 3; i++) await SendOne(cf);
+            var ex = await Assert.ThrowsAsync<CfException>(() => SendOne(cf));
+            Assert.Contains("Per-call API limit reached (3 requests)", ex.Message);
+            cf.BeginToolCall(); // a new tool call starts from zero
+            await SendOne(cf);
+        }
+        finally { Environment.SetEnvironmentVariable("FAEWOOD_CF_MAX_PER_CALL", null); }
     }
 
     static string MakeProfile(string root, string name)

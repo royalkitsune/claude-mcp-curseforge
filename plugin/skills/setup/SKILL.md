@@ -27,12 +27,12 @@ Unofficial, read-only MCP server for CurseForge Minecraft mods. It finds mod fil
 
 ## Updating
 
-The plugin pins the image tag to its own version (plugin 0.3.2 runs `ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2`), so updating the plugin and starting a new session pulls the matching server automatically on first use; nothing else to do. An already-pulled tag is reused without a network check, which keeps session start fast and works offline. Never rely on `:latest`: Docker reuses a cached `:latest` forever. If the tag is not published yet right after a plugin release, wait a few minutes for CI and retry.
+The plugin pins the image tag to its own version (plugin 0.3.3 runs `ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3`), so updating the plugin and starting a new session pulls the matching server automatically on first use; nothing else to do. An already-pulled tag is reused without a network check, which keeps session start fast and works offline. Never rely on `:latest`: Docker reuses a cached `:latest` forever. If the tag is not published yet right after a plugin release, wait a few minutes for CI and retry.
 
 ## Setup checklist
 
 1. Docker Desktop installed and running. Check: `docker info` succeeds.
-2. Pull the image: `docker pull ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2`. The package must be public. If the pull says `unauthorized` or `denied`, it is still private: the owner makes the package public, or the user runs `docker login ghcr.io` themselves with a GitHub token that has `read:packages`.
+2. Pull the image: `docker pull ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3`. The package must be public. If the pull says `unauthorized` or `denied`, it is still private: the owner makes the package public, or the user runs `docker login ghcr.io` themselves with a GitHub token that has `read:packages`.
 3. API key: a free key from console.curseforge.com. With the plugin, the user enters it in the plugin settings (stored as a sensitive value). By hand, the user sets the user environment variable `CURSEFORGE_API_KEY` in their own terminal and restarts Claude. WARNING: CurseForge keys contain `$` characters. In PowerShell use single quotes (`setx CURSEFORGE_API_KEY '<key>'`) or the Windows Environment Variables dialog. Double quotes silently strip parts of the key and CurseForge answers HTTP 403. `cf_status` reports the key length and whether it starts with the standard `$2a$10$` marker (yes/no), never the value; if the marker is missing, tell the user to re-enter the key that way. Every user needs their own key.
 4. Profiles folder: the folder that holds the CurseForge profiles, normally `C:\Users\<user>\curseforge\minecraft\Instances` (each profile is a subfolder containing `minecraftinstance.json`). It is mounted read-only at `/profiles`. In the plugin it is the `profiles_path` setting.
 5. Start a NEW session, then smoke test: call `cf_status` (expect `Status: OK`), then `cf_find` with query `jei`.

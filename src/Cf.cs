@@ -65,7 +65,10 @@ public sealed class Cf
     public readonly int MaxPerHour = EnvInt("FAEWOOD_CF_MAX_PER_HOUR", 250);
     public readonly int MaxPerToolCall = EnvInt("FAEWOOD_CF_MAX_PER_CALL", 80);
     readonly int minSpacingMs = EnvInt("FAEWOOD_CF_MIN_SPACING_MS", 250);
-    readonly AsyncLocal<int> callCount = new();
+    // Requests made by the current tool call. The value is a shared counter object, not a number: a new
+    // AsyncLocal value set inside an async method is lost when that method returns.
+    sealed class RequestCounter { public int Count; }
+    readonly AsyncLocal<RequestCounter?> callCounter = new();
 
     static int EnvInt(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out var v) && v > 0 ? v : d;
 
@@ -107,7 +110,7 @@ public sealed class Cf
         finally { pinging.Value = false; }
     }
 
-    public void BeginToolCall() { callCount.Value = 0; cache.BeginScope(); }
+    public void BeginToolCall() { callCounter.Value = new(); cache.BeginScope(); }
     public void Done() => cache.Flush();
     public int RequestsThisHour() => Stamps().Count;
 
@@ -119,20 +122,22 @@ public sealed class Cf
         return l.Where(t => now - t < 3600).ToList();
     }
 
-    void ChargeBudget()
+    // Counts one request against the per-call and hourly caps, or throws if either is used up.
+    internal void ChargeBudget()
     {
-        if (callCount.Value >= MaxPerToolCall)
+        var counter = callCounter.Value ??= new();
+        if (counter.Count >= MaxPerToolCall)
             throw new CfException($"Per-call API limit reached ({MaxPerToolCall} requests). Stopped to avoid spamming CurseForge. Narrow the request or raise FAEWOOD_CF_MAX_PER_CALL.");
         var s = Stamps();
         if (s.Count >= MaxPerHour)
         {
             var wait = 3600 - (DateTimeOffset.UtcNow.ToUnixTimeSeconds() - s.Min());
-            throw new CfException($"Hourly API limit reached ({MaxPerHour} requests/hour). Next slot opens in about {Math.Max(1, wait / 60)} min. Cached lookups still work. Raise FAEWOOD_CF_MAX_PER_HOUR to change.");
+            throw new CfException($"Hourly API limit reached ({MaxPerHour} requests/hour). Next slot opens in about {Math.Max(1, wait / 60)} min. Lookups fail until then. Raise FAEWOOD_CF_MAX_PER_HOUR to change.");
         }
         s.Add(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         cache.Set("rl:log", JsonSerializer.Serialize(s));
         cache.Flush();
-        callCount.Value++;
+        counter.Count++;
     }
 
     async Task<string> SendAsync(HttpMethod m, string path, string? body)

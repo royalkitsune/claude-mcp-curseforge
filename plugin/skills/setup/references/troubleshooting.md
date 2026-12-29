@@ -7,7 +7,7 @@ The hard rules in `SKILL.md` still apply: never read, print or type the API key 
 | Symptom | Cause and fix |
 |---|---|
 | No `cf_*` tools | Old session, plugin not enabled, Docker not running, OR a stale image (see the next two rows). Start Docker, enable the plugin, start a new session. `/mcp` should list `plugin:curseforge:curseforge`. |
-| `cf_status` is missing but other `cf_*` tools exist, or `--selftest` prints nothing and exits 0 | Stale image. Typical cause: a manual entry (or an older plugin version) that runs `:latest`, which Docker reuses from its cache forever, so it keeps running old code. An old image ignores `--selftest` and just starts the server (exit 0), so "no report" means "stale image", not "Docker down". Fix: `docker pull ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2` (the tag in the plugin's `.mcp.json`), then start a new session. |
+| `cf_status` is missing but other `cf_*` tools exist, or `--selftest` prints nothing and exits 0 | Stale image. Typical cause: a manual entry (or an older plugin version) that runs `:latest`, which Docker reuses from its cache forever, so it keeps running old code. An old image ignores `--selftest` and just starts the server (exit 0), so "no report" means "stale image", not "Docker down". Fix: `docker pull ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3` (the tag in the plugin's `.mcp.json`), then start a new session. |
 | Two `curseforge` entries in `/mcp` | A manual `curseforge` MCP entry next to the plugin's. They have different names in `/mcp`: the plugin's is `plugin:curseforge:curseforge`, a manual one is plain `curseforge`. Both can run; if the manual one points at an old or `:latest` image, its tools are the old ones. Check with `/mcp` (Claude Code) or `claude mcp list`. Remove the manual one (user runs it): `claude mcp remove curseforge` (add `--scope user` if it was added with that), or delete the `curseforge` block from `claude_desktop_config.json`. Then fully restart and start a new session. |
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it and wait until `docker info` works. |
 | `unauthorized` or `denied` on pull | Image still private. See step 2 of the setup checklist in `SKILL.md`. |
@@ -19,7 +19,7 @@ The hard rules in `SKILL.md` still apply: never read, print or type the API key 
 | `Hourly API limit reached` | Built-in cap (250 requests per hour). Wait, or the user raises `FAEWOOD_CF_MAX_PER_HOUR`. |
 | `API VERSION CHANGE DETECTED` | See the `CurseForge_Api_VersionCheck` section of `SKILL.md`. |
 
-Without an MCP client, the user can run the self-test from a terminal: `docker run --rm -e CURSEFORGE_API_KEY -v "<profiles folder>:/profiles:ro" ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2 --selftest`. It prints the same report and exits 0 only when everything is OK.
+Without an MCP client, the user can run the self-test from a terminal: `docker run --rm -e CURSEFORGE_API_KEY -v "<profiles folder>:/profiles:ro" ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3 --selftest`. It prints the same report and exits 0 only when everything is OK.
 
 ## Containers piling up
 
@@ -30,7 +30,7 @@ Leftovers only appear when a client is killed hard or crashes. To clean up (the 
     docker ps --filter label=app=claude-mcp-curseforge
     docker ps -aq --filter label=app=claude-mcp-curseforge | xargs docker rm -f
 
-PowerShell: `docker ps -aq --filter label=app=claude-mcp-curseforge | ForEach-Object { docker rm -f $_ }`. Every container the plugin starts carries the label `app=claude-mcp-curseforge`, so they are easy to find (they have random Docker names on purpose, since two sessions cannot share one fixed name). Containers started by an older plugin version have no label; find those with `--filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2` instead.
+PowerShell: `docker ps -aq --filter label=app=claude-mcp-curseforge | ForEach-Object { docker rm -f $_ }`. Every container the plugin starts carries the label `app=claude-mcp-curseforge`, so they are easy to find (they have random Docker names on purpose, since two sessions cannot share one fixed name). Containers started by an older plugin version have no label; find those with `--filter ancestor=ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3` instead.
 
 To restart the server after Docker or the machine went to sleep, the client has to relaunch it: in Claude Code run `/mcp` and reconnect `curseforge` (or start a new session). A container cannot be revived from the chat, because only the client that launched it holds its stdin and stdout.
 

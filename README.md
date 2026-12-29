@@ -26,16 +26,15 @@ Result: `dist\FaeWoodCfMcp.exe`.
 | `FAEWOOD_CF_KNOWN_API_VERSIONS` | Optional. API versions that you reviewed, such as `v1,v2`. |
 | `FAEWOOD_ALLOW_SYSTEM_PROXY` | Optional. `1` lets the server use the system proxy. Use it only on corporate networks. |
 | `FAEWOOD_CF_MAX_PER_HOUR` | Optional. Request cap for any rolling hour. Default 250. |
-| `FAEWOOD_CF_MAX_PER_CALL` | Optional. Default 80. See [Request limits](#request-limits). |
+| `FAEWOOD_CF_MAX_PER_CALL` | Optional. Request cap for one tool call. Default 80. See [Request limits](#request-limits). |
 | `FAEWOOD_CF_MIN_SPACING_MS` | Optional. Minimum gap between requests, in milliseconds. Default 250. |
 
 ### Request limits
 
-When the hourly cap is reached, tools that need an API request fail until a slot opens. The error says that cached
-lookups still work, but the server keeps API data only for the current tool call.
+When the hourly cap is reached, tools that need an API request fail until a slot opens.
 
-`FAEWOOD_CF_MAX_PER_CALL` doesn't currently limit a whole tool call. The count restarts with each API request, so it
-covers only that request and its retries.
+`FAEWOOD_CF_MAX_PER_CALL` caps the requests of one tool call, including retries. When a call reaches the cap, it
+stops with an error. Narrow the request or raise the cap.
 
 ### API key
 
@@ -103,7 +102,7 @@ Read 2026-12-16 from the [3rd Party API Terms](https://support.curseforge.com/su
 
 Needs Docker Desktop (Linux containers). The image is built by CI and published to `ghcr.io/royalkitsune/claude-mcp-curseforge`. The `curseforge` plugin (from a Claude Code plugin marketplace that lists it) runs it for you and asks for your profiles folder and API key once:
 
-    docker run -i --rm --init --label app=claude-mcp-curseforge -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.2
+    docker run -i --rm --init --label app=claude-mcp-curseforge -e CURSEFORGE_API_KEY -v "C:\Users\<you>\curseforge\minecraft\Instances:/profiles:ro" -v faewood-cf-state:/state ghcr.io/royalkitsune/claude-mcp-curseforge:0.3.3
 
 The container gets the profiles folder read-only, a small state volume (request counter, jar hashes) and the key, and nothing else from your PC. If the image is private, run `docker login ghcr.io` once with a token that has `read:packages`.
 
