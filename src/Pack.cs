@@ -322,7 +322,7 @@ public sealed class PackService(Cf cf, Cache cache)
         {
             sb.AppendLine();
             sb.AppendLine("Suggested install list for the missing deps:");
-            sb.AppendLine(await resolver.ResolveAsync(missing.Keys, pack, false));
+            sb.AppendLine(await resolver.ResolveAsync(missing.Keys, pack));
         }
         if (missing.Count == 0) sb.AppendLine("Note: the API has no version ranges. Dependencies name a mod, not a version.");
         return sb.ToString().TrimEnd();

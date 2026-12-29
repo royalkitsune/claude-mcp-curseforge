@@ -34,11 +34,10 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusS
         finally { cf.Done(); }
     }
 
-    [McpServerTool(Name = "cf_file", ReadOnly = true), Description("Best 1.21.1 NeoForge file for one mod, with its file page link and direct dependencies. Read-only, never downloads.")]
+    [McpServerTool(Name = "cf_file", ReadOnly = true), Description("Best 1.21.1 NeoForge file for one mod, with its file page link and direct dependencies. Picks the newest Release, or says so if only a Beta or Alpha exists. Read-only, never downloads.")]
     public async Task<string> File(
         [Description("Mod slug, modId or CurseForge URL")] string mod,
-        [Description("Specific fileId (optional)")] int fileId = 0,
-        [Description("Allow Beta/Alpha files (default false)")] bool allowBeta = false)
+        [Description("Specific fileId (optional)")] int fileId = 0)
     {
         try
         {
@@ -55,7 +54,7 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusS
             }
             else
             {
-                var pick = Resolver.PickFile(await cf.CandidatesAsync(id), allowBeta);
+                var pick = Resolver.PickFile(await cf.CandidatesAsync(id));
                 if (pick.File is not { } pf) return $"{J.Clean(m.S("name"), 80)} (modId {id}): no 1.21.1 NeoForge file exposed. Either none exists, or the mod is probably distribution locked (info visible, files hidden). Mod page: https://www.curseforge.com/minecraft/mc-mods/{m.S("slug")}";
                 file = pf; note = pick.Note;
             }
@@ -82,7 +81,6 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusS
     public async Task<string> Resolve(
         [Description("List of mod slugs, modIds or CurseForge URLs")] string[] mods,
         [Description("Compare against the pack in FAEWOOD_INSTANCE_DIR (default true)")] bool checkPack = true,
-        [Description("Allow Beta/Alpha files (default false)")] bool allowBeta = false,
         [Description("Profile name (or part of it) to check against and to take the Minecraft version and loader from. Default: FAEWOOD_INSTANCE_DIR or the only profile.")] string? profile = null)
     {
         try
@@ -99,7 +97,7 @@ public sealed class CfTools(Cf cf, Resolver resolver, PackService packs, StatusS
                 if (PackService.ListProfiles().Count == 0 && string.IsNullOrWhiteSpace(profile)) note = "Pack check skipped: no CurseForge profiles found (run cf_setup with the profiles folder). Using 1.21.1 NeoForge.";
                 else pack = await packs.LoadAsync(PackService.SelectProfiles(profile)[0].Path);
             }
-            return await resolver.ResolveAsync(ids, pack, allowBeta, note);
+            return await resolver.ResolveAsync(ids, pack, note);
         }
         catch (Exception e) { return Err(e); }
         finally { cf.Done(); }
