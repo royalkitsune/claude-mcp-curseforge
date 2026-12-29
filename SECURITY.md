@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-Only the latest release is supported. Fixes ship as a new tagged release; older tags are never changed.
+Only the latest version is supported. Fixes ship as a new version of the plugin and its Docker image. This repository has no
+tagged GitHub releases.
 
 ## What counts as a security issue
 
@@ -13,7 +14,7 @@ This is a local MCP server that Claude launches on your computer. Please report 
 - download, run or load mod jars, or run shell commands
 - be steered by text inside a mod name, summary or file (prompt injection) into doing any of the above
 
-Also report anything in this repository that looks tampered with, such as a release whose checksum does not match.
+Also report anything in this repository that looks tampered with, such as a build whose checksum does not match.
 
 Wrong results, a missed dependency or a crash are normal bugs: open a public issue.
 

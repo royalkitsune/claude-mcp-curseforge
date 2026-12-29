@@ -6,17 +6,13 @@ public sealed class Resolver(Cf cf)
     public sealed record Pick(JsonElement? File, string? Note);
 
     // Picks an available file for the target version and loader: the newest Release, else the newest
-    // Beta, else the newest Alpha. allowBeta changes only the note, not which file is picked.
-    public static Pick PickFile(IEnumerable<JsonElement> files, bool allowBeta, Target? t = null)
+    // Beta, else the newest Alpha. The note says when no Release exists.
+    public static Pick PickFile(IEnumerable<JsonElement> files, Target? t = null)
     {
         var ok = files.Where(f => f.B("isAvailable") == true && FileInfoX.IsTarget(f, t)).ToList();
-        JsonElement? Best(params int[] tiers) =>
-            ok.Where(f => tiers.Contains(f.I("releaseType"))).OrderBy(f => f.I("releaseType")).ThenByDescending(FileInfoX.Date).Cast<JsonElement?>().FirstOrDefault();
-        var best = allowBeta ? Best(1, 2, 3) : Best(1);
-        if (best != null) return new(best, best.Value.I("releaseType") > 1 ? $"{FileInfoX.Rel(best.Value)} file (no Release exists)" : null);
-        var fallback = Best(2, 3);
-        if (fallback != null) return new(fallback, $"only a {FileInfoX.Rel(fallback.Value)} file exists for the target (no Release)");
-        return new(null, null);
+        var best = ok.Where(f => f.I("releaseType") is 1 or 2 or 3).OrderBy(f => f.I("releaseType")).ThenByDescending(FileInfoX.Date).Cast<JsonElement?>().FirstOrDefault();
+        if (best is not { } file) return new(null, null);
+        return new(file, file.I("releaseType") > 1 ? $"only a {FileInfoX.Rel(file)} file exists for the target (no Release)" : null);
     }
 
     sealed class Node
@@ -28,7 +24,7 @@ public sealed class Resolver(Cf cf)
         public HashSet<int> NeededBy = new();
     }
 
-    public async Task<string> ResolveAsync(IEnumerable<int> roots, Pack? pack, bool allowBeta, string? packNote = null)
+    public async Task<string> ResolveAsync(IEnumerable<int> roots, Pack? pack, string? packNote = null)
     {
         var target = pack?.Target ?? Target.Default;
         var visited = new HashSet<int>();
@@ -57,7 +53,7 @@ public sealed class Resolver(Cf cf)
                     var inst = pack.FileOf(id);
                     var line = $"{name} (modId {id}): installed {(inst is { } fi ? fi.S("fileName") : "file " + pack.FileIds(id).First())}";
                     var cands = await cf.CandidatesAsync(id, target);
-                    var best = PickFile(cands, allowBeta, target).File;
+                    var best = PickFile(cands, target).File;
                     if (best is { } b && inst is { } i2 && b.I("id") != i2.I("id") && FileInfoX.Date(b) > FileInfoX.Date(i2))
                         line += $" | newer file exists: {b.S("fileName")} (id {b.I("id")}), pinned older; dependencies name a mod not a version, check the mod page if the game crashes";
                     inPack.Add(line);
@@ -65,7 +61,7 @@ public sealed class Resolver(Cf cf)
                 }
 
                 var files = await cf.CandidatesAsync(id, target);
-                var pick = PickFile(files, allowBeta, target);
+                var pick = PickFile(files, target);
                 if (pick.File is not { } file)
                 {
                     blockers.Add($"{name} (modId {id}): no {target} file exposed. Either none exists for this version/loader, or the mod is probably distribution locked (info visible, files hidden). Mod page: https://www.curseforge.com/minecraft/mc-mods/{slug}");
